@@ -1,0 +1,799 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">QR Check-In / Check-Out</h2>
+        <div class="text-end">
+            <div class="small text-muted">Current Time ({{ timezone_name }})</div>
+            <div id="liveClock" class="fw-bold">--:--:--</div>
+            <div id="dashboardRefreshState" class="small text-muted mt-1">Last refresh: {{ refreshed_at }}</div>
+        </div>
+    </div>
+    <div id="liveAutoAlerts" class="mb-3"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card scanner-main-card">
+                <div class="card-header">Scanner</div>
+                <div class="card-body scanner-main-body">
+                    <form id="csrfForm" class="d-none">{% csrf_token %}</form>
+
+                    <section class="scanner-next-split-panel scanner-panel">
+                        <div class="scanner-next-split-head">
+                            <h6 class="mb-0">Live Scanner</h6>
+                        </div>
+                        <div class="scanner-reader-frame mb-3">
+                            <div id="reader"></div>
+                        </div>
+                        <div class="small text-muted scanner-status-line mb-3" id="scannerStatus">Camera is idle.</div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-8">
+                                <label class="form-label mb-1">Camera</label>
+                                <select id="cameraSelect" class="form-select form-select-sm"></select>
+                            </div>
+                            <div class="col-4 d-flex align-items-end">
+                                <button class="btn btn-outline-success btn-sm w-100" id="toggleScannerBtn">Turn Camera On</button>
+                            </div>
+                        </div>
+
+                        <div id="cameraControls" class="mb-0" style="display:none;">
+                            <div class="d-flex gap-2 align-items-center mb-2">
+                                <button class="btn btn-outline-warning btn-sm" id="torchToggleBtn" style="display:none;">Torch Off</button>
+                                <span class="small text-muted" id="cameraControlNote">Camera controls unavailable on this device.</span>
+                            </div>
+                            <div id="zoomControlWrap" class="mb-2" style="display:none;">
+                                <label for="zoomRange" class="form-label mb-1 small">Zoom</label>
+                                <input id="zoomRange" class="form-range" type="range">
+                            </div>
+                            <div id="exposureControlWrap" class="mb-1" style="display:none;">
+                                <label for="exposureRange" class="form-label mb-1 small">Exposure/Brightness</label>
+                                <input id="exposureRange" class="form-range" type="range">
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="scanner-next-split-panel scanner-panel">
+                        <div class="scanner-next-split-head">
+                            <h6 class="mb-0">Scan Actions</h6>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Token</label>
+                            <input type="text" id="tokenInput" class="form-control" placeholder="Scan or paste token">
+                        </div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-success" id="processTokenBtn">Process Scan</button>
+                        </div>
+                        <div id="scanResult" class="mt-3"></div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Next Slots by Resource</span>
+                    <span class="badge text-bg-info" id="nextSlotCount">{{ next_slot_count }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="scanner-next-splits">
+                        <section class="scanner-next-split-panel">
+                            <div class="scanner-next-split-head">
+                                <h6 class="mb-0">Current / Ongoing Slots</h6>
+                                <span class="badge text-bg-warning" id="nextSlotsActiveCount">0</span>
+                            </div>
+                            <div class="scanner-next-split-scroll">
+                                <div class="scanner-next-slots-grid" id="nextSlotsActiveGrid">
+                                    {% for slot in next_resource_slots %}
+                                        {% if slot.is_ongoing %}
+                                        <div class="scanner-next-slot-card is-ongoing{% if slot.slot_kind == 'checkin_pending' %} is-checkin-pending{% elif slot.slot_kind == 'checked_in' %} is-checked-in{% endif %}">
+                                            <div class="scanner-next-slot-head">
+                                                <h6 class="mb-0">{{ slot.resource.name }}</h6>
+                                                <span class="badge
+                                                    {% if slot.slot_kind == 'checkin_pending' %}bg-warning text-dark
+                                                    {% elif slot.slot_kind == 'checked_in' %}bg-info text-dark
+                                                    {% elif slot.booking.status == 'APPROVED' %}bg-success
+                                                    {% elif slot.booking.status == 'WAITLIST' %}bg-warning text-dark
+                                                    {% else %}bg-secondary{% endif %}">
+                                                    {% if slot.slot_kind == 'checkin_pending' %}CHECK-IN PENDING
+                                                    {% elif slot.slot_kind == 'checked_in' %}CHECKED IN
+                                                    {% else %}{{ slot.booking.status }}{% endif %}
+                                                </span>
+                                            </div>
+                                            <div class="scanner-next-slot-meta">
+                                                <div><i class="fas fa-clock me-2"></i>{{ slot.booking.start_time|date:"M d, H:i" }} - {{ slot.booking.end_time|time:"H:i" }}</div>
+                                                <div><i class="fas fa-user me-2"></i>{{ slot.booking.user.username }}</div>
+                                            </div>
+                                            <div class="scanner-next-slot-timing">{{ slot.timing_label }}</div>
+                                        </div>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                <div id="nextSlotsActiveEmpty" class="scanner-next-slot-empty d-none">
+                                    No ongoing slots right now.
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="scanner-next-split-panel">
+                            <div class="scanner-next-split-head">
+                                <h6 class="mb-0">Upcoming Slots</h6>
+                                <span class="badge text-bg-info" id="nextSlotsUpcomingCount">0</span>
+                            </div>
+                            <div class="scanner-next-split-scroll">
+                                <div class="scanner-next-slots-grid" id="nextSlotsUpcomingGrid">
+                                    {% for slot in next_resource_slots %}
+                                        {% if not slot.is_ongoing %}
+                                        <div class="scanner-next-slot-card is-upcoming">
+                                            <div class="scanner-next-slot-head">
+                                                <h6 class="mb-0">{{ slot.resource.name }}</h6>
+                                                <span class="badge
+                                                    {% if slot.booking.status == 'APPROVED' %}bg-success
+                                                    {% elif slot.booking.status == 'WAITLIST' %}bg-warning text-dark
+                                                    {% else %}bg-secondary{% endif %}">
+                                                    {{ slot.booking.status }}
+                                                </span>
+                                            </div>
+                                            <div class="scanner-next-slot-meta">
+                                                <div><i class="fas fa-clock me-2"></i>{{ slot.booking.start_time|date:"M d, H:i" }} - {{ slot.booking.end_time|time:"H:i" }}</div>
+                                                <div><i class="fas fa-user me-2"></i>{{ slot.booking.user.username }}</div>
+                                            </div>
+                                            <div class="scanner-next-slot-timing">{{ slot.timing_label }}</div>
+                                        </div>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                <div id="nextSlotsUpcomingEmpty" class="scanner-next-slot-empty d-none">
+                                    No upcoming slots right now.
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Recent Bookings </div>
+                <div class="card-body">
+                    <div class="scanner-recent-scroll">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>User</th>
+                                    <th>Resource</th>
+                                    <th>Status</th>
+                                    <th>Start</th>
+                                    <th>Check-In</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentBookingsBody">
+                                {% for booking in recent_bookings %}
+                                <tr>
+                                    <td>{{ booking.id }}</td>
+                                    <td>{{ booking.user.username }}</td>
+                                    <td>{{ booking.resource.name }}</td>
+                                    <td>{{ booking.status }}</td>
+                                    <td>{{ booking.start_time|date:"M d H:i" }}</td>
+                                    <td>{{ booking.checked_in_at|date:"M d H:i"|default:"-" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6">No recent bookings.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="checkoutConfirmModal" tabindex="-1" aria-labelledby="checkoutConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="checkoutConfirmModalLabel">Confirm Early Check-Out</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning mb-2" id="checkoutConfirmMessage">Confirm check-out.</div>
+                <div class="alert alert-info mb-0 d-none" id="checkoutConfirmTimeMessage"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Back</button>
+                <button type="button" class="btn btn-warning" id="confirmCheckoutModalBtn">Confirm Check-Out</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script>
+const scannerState = {
+    instance: null,
+    running: false,
+    torchOn: false,
+    lastToken: '',
+    lastScanAt: 0,
+    cooldownMs: 2200,
+    isSubmitting: false,
+    capabilities: {},
+    settings: {},
+};
+
+const dashboardState = {
+    refreshInFlight: false,
+    refreshIntervalMs: 7000,
+    refreshTimer: null,
+    pendingCheckoutToken: '',
+    checkoutModal: null,
+};
+
+function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+    return '';
+}
+
+function setScannerStatus(text, tone = 'muted') {
+    const node = document.getElementById('scannerStatus');
+    node.className = `small scanner-status-line mb-3 text-${tone}`;
+    node.textContent = text;
+}
+
+function updateScannerToggleButton() {
+    const button = document.getElementById('toggleScannerBtn');
+    if (!button) return;
+    if (scannerState.running) {
+        button.className = 'btn btn-outline-danger btn-sm w-100';
+        button.textContent = 'Turn Camera Off';
+    } else {
+        button.className = 'btn btn-outline-success btn-sm w-100';
+        button.textContent = 'Turn Camera On';
+    }
+}
+
+function renderResult(message, level = 'info', actionHtml = '') {
+    const resultNode = document.getElementById('scanResult');
+    resultNode.innerHTML = `
+        <div class="alert alert-${level} mb-2">${message}</div>
+        ${actionHtml}
+    `;
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function startLiveClock() {
+    const clockNode = document.getElementById('liveClock');
+    if (!clockNode) return;
+    const tz = '{{ timezone_name|default:"Asia/Kolkata"|escapejs }}';
+    const formatter = new Intl.DateTimeFormat('en-IN', {
+        timeZone: tz,
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+    });
+    const refresh = () => {
+        clockNode.textContent = formatter.format(new Date());
+    };
+    refresh();
+    window.setInterval(refresh, 1000);
+}
+
+function renderAutoAlerts(updateCounts) {
+    const node = document.getElementById('liveAutoAlerts');
+    if (!node) return;
+    const alerts = [];
+    if ((updateCounts?.checkin_reminders || 0) > 0) {
+        alerts.push(`<div class="alert alert-info mb-2">Sent ${updateCounts.checkin_reminders} check-in reminder(s).</div>`);
+    }
+    if ((updateCounts?.ending_soon || 0) > 0) {
+        alerts.push(`<div class="alert alert-info mb-2">Sent ${updateCounts.ending_soon} slot-ending reminder(s).</div>`);
+    }
+    if ((updateCounts?.no_shows || 0) > 0) {
+        alerts.push(`<div class="alert alert-warning mb-2">Auto-marked ${updateCounts.no_shows} booking(s) as NO_SHOW.</div>`);
+    }
+    if ((updateCounts?.auto_checked_out || 0) > 0) {
+        alerts.push(`<div class="alert alert-warning mb-2">Slot-over warning: auto checked out ${updateCounts.auto_checked_out} booking(s).</div>`);
+    }
+    if ((updateCounts?.promoted || 0) > 0) {
+        alerts.push(`<div class="alert alert-success mb-2">Auto-promoted ${updateCounts.promoted} waitlisted booking(s) to APPROVED.</div>`);
+    }
+    node.innerHTML = alerts.join('');
+}
+
+function getSlotKind(slot) {
+    if (slot?.slot_kind) return slot.slot_kind;
+    const timing = (slot?.timing_label || '').toLowerCase();
+    if (timing.includes('check-in pending') || timing.includes('no_show in')) return 'checkin_pending';
+    if (timing.includes('checkout in')) return 'checked_in';
+    return slot?.is_ongoing ? 'checked_in' : 'upcoming';
+}
+
+function buildNextSlotCardHtml(slot) {
+    const slotKind = getSlotKind(slot);
+    const isPendingCheckin = slotKind === 'checkin_pending';
+    const isCheckedIn = slotKind === 'checked_in';
+    const statusClass = isPendingCheckin
+        ? 'bg-warning text-dark'
+        : isCheckedIn
+            ? 'bg-info text-dark'
+            : (slot.status_class || 'bg-secondary');
+    const statusLabel = isPendingCheckin
+        ? 'CHECK-IN PENDING'
+        : isCheckedIn
+            ? 'CHECKED IN'
+            : (slot.status || 'APPROVED');
+    const cardClass = [
+        'scanner-next-slot-card',
+        slot.is_ongoing ? 'is-ongoing' : 'is-upcoming',
+        isCheckedIn ? 'is-checked-in' : '',
+        isPendingCheckin ? 'is-checkin-pending' : '',
+    ].filter(Boolean).join(' ');
+
+    return `
+        <div class="${cardClass}">
+            <div class="scanner-next-slot-head">
+                <h6 class="mb-0">${escapeHtml(slot.resource_name)}</h6>
+                <span class="badge ${escapeHtml(statusClass)}">${escapeHtml(statusLabel)}</span>
+            </div>
+            <div class="scanner-next-slot-meta">
+                <div><i class="fas fa-clock me-2"></i>${escapeHtml(slot.start_label)} - ${escapeHtml(slot.end_label)}</div>
+                <div><i class="fas fa-user me-2"></i>${escapeHtml(slot.user_name)}</div>
+            </div>
+            <div class="scanner-next-slot-timing">${escapeHtml(slot.timing_label)}</div>
+        </div>
+    `;
+}
+
+function renderNextSlots(nextSlots, nextSlotCount) {
+    const totalCountNode = document.getElementById('nextSlotCount');
+    const activeCountNode = document.getElementById('nextSlotsActiveCount');
+    const upcomingCountNode = document.getElementById('nextSlotsUpcomingCount');
+    const activeGrid = document.getElementById('nextSlotsActiveGrid');
+    const upcomingGrid = document.getElementById('nextSlotsUpcomingGrid');
+    const activeEmpty = document.getElementById('nextSlotsActiveEmpty');
+    const upcomingEmpty = document.getElementById('nextSlotsUpcomingEmpty');
+    if (!totalCountNode || !activeCountNode || !upcomingCountNode || !activeGrid || !upcomingGrid || !activeEmpty || !upcomingEmpty) {
+        return;
+    }
+
+    const allSlots = nextSlots || [];
+    const ongoingSlots = allSlots.filter((slot) => getSlotKind(slot) !== 'upcoming');
+    const upcomingSlots = allSlots.filter((slot) => getSlotKind(slot) === 'upcoming');
+
+    totalCountNode.textContent = String(nextSlotCount ?? allSlots.length);
+    activeCountNode.textContent = String(ongoingSlots.length);
+    upcomingCountNode.textContent = String(upcomingSlots.length);
+
+    activeGrid.innerHTML = ongoingSlots.map(buildNextSlotCardHtml).join('');
+    upcomingGrid.innerHTML = upcomingSlots.map(buildNextSlotCardHtml).join('');
+
+    activeEmpty.classList.toggle('d-none', ongoingSlots.length > 0);
+    upcomingEmpty.classList.toggle('d-none', upcomingSlots.length > 0);
+}
+
+function syncInitialNextSlotPanels() {
+    const totalCountNode = document.getElementById('nextSlotCount');
+    const activeCountNode = document.getElementById('nextSlotsActiveCount');
+    const upcomingCountNode = document.getElementById('nextSlotsUpcomingCount');
+    const activeGrid = document.getElementById('nextSlotsActiveGrid');
+    const upcomingGrid = document.getElementById('nextSlotsUpcomingGrid');
+    const activeEmpty = document.getElementById('nextSlotsActiveEmpty');
+    const upcomingEmpty = document.getElementById('nextSlotsUpcomingEmpty');
+    if (!totalCountNode || !activeCountNode || !upcomingCountNode || !activeGrid || !upcomingGrid || !activeEmpty || !upcomingEmpty) {
+        return;
+    }
+
+    const activeCount = activeGrid.querySelectorAll('.scanner-next-slot-card').length;
+    const upcomingCount = upcomingGrid.querySelectorAll('.scanner-next-slot-card').length;
+    const totalCount = activeCount + upcomingCount;
+
+    totalCountNode.textContent = String(totalCount);
+    activeCountNode.textContent = String(activeCount);
+    upcomingCountNode.textContent = String(upcomingCount);
+    activeEmpty.classList.toggle('d-none', activeCount > 0);
+    upcomingEmpty.classList.toggle('d-none', upcomingCount > 0);
+}
+
+function renderRecentBookings(recentBookings) {
+    const tbody = document.getElementById('recentBookingsBody');
+    if (!tbody) return;
+    if (!recentBookings || !recentBookings.length) {
+        tbody.innerHTML = '<tr><td colspan="6">No recent bookings.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = recentBookings.map((booking) => `
+        <tr>
+            <td>${escapeHtml(booking.id)}</td>
+            <td>${escapeHtml(booking.user_name)}</td>
+            <td>${escapeHtml(booking.resource_name)}</td>
+            <td>${escapeHtml(booking.status)}</td>
+            <td>${escapeHtml(booking.start_label)}</td>
+            <td>${escapeHtml(booking.checkin_label)}</td>
+        </tr>
+    `).join('');
+}
+
+async function refreshScannerDashboard() {
+    if (dashboardState.refreshInFlight || scannerState.isSubmitting) return;
+    dashboardState.refreshInFlight = true;
+    const refreshNode = document.getElementById('dashboardRefreshState');
+    try {
+        const response = await fetch('{% url "checkin_scanner_data" %}', {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const data = await response.json();
+        if (!data.ok) return;
+
+        renderAutoAlerts(data.update_counts);
+        renderNextSlots(data.next_resource_slots, data.next_slot_count);
+        renderRecentBookings(data.recent_bookings);
+        if (refreshNode) {
+            refreshNode.textContent = `Last refresh: ${data.refreshed_at}`;
+        }
+    } catch (_) {
+        if (refreshNode) {
+            refreshNode.textContent = 'Live refresh failed. Retrying...';
+        }
+    } finally {
+        dashboardState.refreshInFlight = false;
+    }
+}
+
+function startDashboardAutoRefresh() {
+    if (dashboardState.refreshTimer) {
+        window.clearInterval(dashboardState.refreshTimer);
+    }
+    dashboardState.refreshTimer = window.setInterval(() => {
+        if (!document.hidden) {
+            refreshScannerDashboard();
+        }
+    }, dashboardState.refreshIntervalMs);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            refreshScannerDashboard();
+        }
+    });
+    window.addEventListener('focus', () => refreshScannerDashboard());
+}
+
+function extractToken(decodedText) {
+    const text = (decodedText || '').trim();
+    if (!text) return '';
+
+    try {
+        const parsed = new URL(text);
+        const qToken = parsed.searchParams.get('token');
+        if (qToken) return qToken.trim();
+        const pathToken = parsed.pathname.match(/[a-fA-F0-9]{24,64}/);
+        if (pathToken) return pathToken[0];
+    } catch (_) {}
+
+    const inlineToken = text.match(/[a-fA-F0-9]{24,64}/);
+    if (inlineToken) return inlineToken[0];
+    return text;
+}
+
+async function applyTrackSetting(key, value) {
+    if (!scannerState.instance || !scannerState.running || !scannerState.instance.applyVideoConstraints) return;
+    try {
+        await scannerState.instance.applyVideoConstraints({ advanced: [{ [key]: value }] });
+    } catch (_) {}
+}
+
+function setupRangeControl({ wrapId, rangeId, capabilityKey, fallbackKey }) {
+    const wrap = document.getElementById(wrapId);
+    const range = document.getElementById(rangeId);
+    const cap = scannerState.capabilities[capabilityKey] || scannerState.capabilities[fallbackKey];
+    const settingKey = scannerState.capabilities[capabilityKey] ? capabilityKey : fallbackKey;
+
+    if (!cap || typeof cap !== 'object') {
+        wrap.style.display = 'none';
+        return false;
+    }
+
+    range.min = cap.min;
+    range.max = cap.max;
+    range.step = cap.step || 0.1;
+    const current = scannerState.settings[settingKey];
+    range.value = typeof current === 'number' ? current : cap.min;
+    range.oninput = () => applyTrackSetting(settingKey, parseFloat(range.value));
+    wrap.style.display = '';
+    return true;
+}
+
+async function refreshCameraCapabilities() {
+    const note = document.getElementById('cameraControlNote');
+    const torchBtn = document.getElementById('torchToggleBtn');
+    const controlsWrap = document.getElementById('cameraControls');
+
+    if (!scannerState.instance || !scannerState.running) {
+        controlsWrap.style.display = 'none';
+        return;
+    }
+
+    scannerState.capabilities = scannerState.instance.getRunningTrackCapabilities
+        ? (scannerState.instance.getRunningTrackCapabilities() || {})
+        : {};
+    scannerState.settings = scannerState.instance.getRunningTrackSettings
+        ? (scannerState.instance.getRunningTrackSettings() || {})
+        : {};
+
+    controlsWrap.style.display = '';
+    const hasTorch = !!scannerState.capabilities.torch;
+    torchBtn.style.display = hasTorch ? '' : 'none';
+    if (hasTorch) {
+        scannerState.torchOn = !!scannerState.settings.torch;
+        torchBtn.textContent = scannerState.torchOn ? 'Torch On' : 'Torch Off';
+    }
+
+    const hasZoom = setupRangeControl({
+        wrapId: 'zoomControlWrap',
+        rangeId: 'zoomRange',
+        capabilityKey: 'zoom',
+    });
+    const hasExposure = setupRangeControl({
+        wrapId: 'exposureControlWrap',
+        rangeId: 'exposureRange',
+        capabilityKey: 'exposureCompensation',
+        fallbackKey: 'brightness',
+    });
+
+    if (!hasTorch && !hasZoom && !hasExposure) {
+        note.textContent = 'Camera controls unavailable on this device/browser.';
+    } else {
+        note.textContent = 'Use controls to improve low-light QR scanning.';
+    }
+}
+
+async function loadCameraOptions() {
+    const cameraSelect = document.getElementById('cameraSelect');
+    cameraSelect.innerHTML = '';
+    if (!window.Html5Qrcode || !window.Html5Qrcode.getCameras) return;
+
+    try {
+        const cameras = await Html5Qrcode.getCameras();
+        if (!cameras || !cameras.length) {
+            cameraSelect.innerHTML = '<option value="">No camera found</option>';
+            return;
+        }
+        cameras.forEach((camera, idx) => {
+            const opt = document.createElement('option');
+            opt.value = camera.id;
+            opt.textContent = camera.label || `Camera ${idx + 1}`;
+            cameraSelect.appendChild(opt);
+        });
+    } catch (_) {
+        cameraSelect.innerHTML = '<option value="">Unable to read cameras</option>';
+    }
+}
+
+async function stopScanner() {
+    if (!scannerState.instance || !scannerState.running) {
+        updateScannerToggleButton();
+        return;
+    }
+    try {
+        await scannerState.instance.stop();
+    } catch (_) {}
+    scannerState.running = false;
+    scannerState.capabilities = {};
+    scannerState.settings = {};
+    document.getElementById('cameraControls').style.display = 'none';
+    setScannerStatus('Camera stopped.', 'secondary');
+    updateScannerToggleButton();
+}
+
+async function startScanner() {
+    if (!window.Html5Qrcode) {
+        renderResult('QR scanner library failed to load.', 'danger');
+        updateScannerToggleButton();
+        return;
+    }
+    if (scannerState.running) {
+        updateScannerToggleButton();
+        return;
+    }
+
+    await loadCameraOptions();
+
+    if (!scannerState.instance) {
+        scannerState.instance = new Html5Qrcode('reader');
+    }
+
+    const cameraId = document.getElementById('cameraSelect').value;
+    const cameraConfig = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'environment' };
+    setScannerStatus('Starting camera...', 'info');
+
+    try {
+        await scannerState.instance.start(
+            cameraConfig,
+            {
+                fps: 12,
+                qrbox: (width, height) => {
+                    const side = Math.floor(Math.min(width, height) * 0.7);
+                    return { width: side, height: side };
+                },
+            },
+            onQrDecoded,
+            () => {}
+        );
+        scannerState.running = true;
+        setScannerStatus('Scanner running. Point camera at the QR code.', 'success');
+        await refreshCameraCapabilities();
+        updateScannerToggleButton();
+    } catch (error) {
+        setScannerStatus('Unable to start camera scanner.', 'danger');
+        renderResult('Cannot start scanner. Allow camera access and try again.', 'danger');
+        updateScannerToggleButton();
+    }
+}
+
+async function submitAutoAction(token, confirmCheckout = false) {
+    const resultNode = document.getElementById('scanResult');
+    const csrfInput = document.querySelector('#csrfForm input[name="csrfmiddlewaretoken"]');
+    const csrfToken = getCookie('csrftoken') || (csrfInput ? csrfInput.value : '');
+    if (!token) {
+        renderResult('Token is required.', 'warning');
+        return;
+    }
+    if (scannerState.isSubmitting) return;
+
+    scannerState.isSubmitting = true;
+    setScannerStatus('Processing scan...', 'info');
+    resultNode.innerHTML = '<div class="alert alert-info mb-2">Processing...</div>';
+
+    try {
+        const response = await fetch('{% url "process_checkin_action" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': csrfToken
+            },
+            body: new URLSearchParams({
+                token,
+                action: 'auto',
+                confirm_checkout: confirmCheckout ? '1' : '0'
+            })
+        });
+
+        const data = await response.json();
+        if (data.requires_confirmation) {
+            dashboardState.pendingCheckoutToken = token;
+            const messageNode = document.getElementById('checkoutConfirmMessage');
+            const timeNode = document.getElementById('checkoutConfirmTimeMessage');
+            if (messageNode) {
+                messageNode.textContent = data.message || 'Confirm checkout.';
+            }
+            if (timeNode) {
+                if (data.time_remaining_message) {
+                    timeNode.textContent = data.time_remaining_message;
+                    timeNode.classList.remove('d-none');
+                } else {
+                    timeNode.classList.add('d-none');
+                }
+            }
+            if (dashboardState.checkoutModal) {
+                dashboardState.checkoutModal.show();
+            }
+            setScannerStatus('Confirmation required for early checkout.', 'warning');
+            return;
+        }
+
+        const level = data.ok ? 'success' : 'danger';
+        const extraInfo = data.time_remaining_message
+            ? `<div class="alert alert-info mb-2">${data.time_remaining_message}</div>`
+            : '';
+        renderResult(data.message || 'Request completed.', level, extraInfo);
+        refreshScannerDashboard();
+        setScannerStatus(
+            data.ok ? 'Scan processed successfully.' : 'Scan failed. Check token or slot time.',
+            data.ok ? 'success' : 'danger'
+        );
+    } catch (_) {
+        renderResult('Network error while processing scan.', 'danger');
+        setScannerStatus('Scan request failed.', 'danger');
+    } finally {
+        scannerState.isSubmitting = false;
+    }
+}
+
+function onQrDecoded(decodedText) {
+    const token = extractToken(decodedText);
+    if (!token) return;
+
+    const now = Date.now();
+    if (scannerState.lastToken === token && now - scannerState.lastScanAt < scannerState.cooldownMs) {
+        return;
+    }
+    scannerState.lastToken = token;
+    scannerState.lastScanAt = now;
+    document.getElementById('tokenInput').value = token;
+    submitAutoAction(token, false);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const processBtn = document.getElementById('processTokenBtn');
+    const toggleBtn = document.getElementById('toggleScannerBtn');
+    const torchBtn = document.getElementById('torchToggleBtn');
+    const cameraSelect = document.getElementById('cameraSelect');
+    const checkoutModalEl = document.getElementById('checkoutConfirmModal');
+    const confirmCheckoutModalBtn = document.getElementById('confirmCheckoutModalBtn');
+
+    if (window.bootstrap && checkoutModalEl) {
+        dashboardState.checkoutModal = new bootstrap.Modal(checkoutModalEl);
+        checkoutModalEl.addEventListener('hidden.bs.modal', () => {
+            dashboardState.pendingCheckoutToken = '';
+        });
+    }
+
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', async (event) => {
+            event.preventDefault();
+            if (scannerState.running) {
+                await stopScanner();
+            } else {
+                await startScanner();
+            }
+        });
+    }
+
+    processBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        const token = document.getElementById('tokenInput').value.trim();
+        submitAutoAction(extractToken(token), false);
+    });
+
+    torchBtn.addEventListener('click', async (event) => {
+        event.preventDefault();
+        scannerState.torchOn = !scannerState.torchOn;
+        await applyTrackSetting('torch', scannerState.torchOn);
+        torchBtn.textContent = scannerState.torchOn ? 'Torch On' : 'Torch Off';
+    });
+
+    cameraSelect.addEventListener('change', async () => {
+        if (!scannerState.running) return;
+        await stopScanner();
+        await startScanner();
+    });
+
+    if (confirmCheckoutModalBtn) {
+        confirmCheckoutModalBtn.addEventListener('click', () => {
+            const token = dashboardState.pendingCheckoutToken;
+            if (!token) return;
+            if (dashboardState.checkoutModal) {
+                dashboardState.checkoutModal.hide();
+            }
+            submitAutoAction(token, true);
+        });
+    }
+
+    startLiveClock();
+    syncInitialNextSlotPanels();
+    refreshScannerDashboard();
+    startDashboardAutoRefresh();
+    loadCameraOptions();
+    updateScannerToggleButton();
+    startScanner();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Notification Preferences</h2>
+        <a href="{% url 'profile' %}" class="btn btn-secondary btn-sm">Back to Profile</a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Event Type</th>
+                                <th>In-App</th>
+                                <th>Email</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Booking Submitted</td>
+                                <td>{{ form.booking_submitted_in_app }}</td>
+                                <td>{{ form.booking_submitted_email }}</td>
+                            </tr>
+                            <tr>
+                                <td>Booking Status Updates</td>
+                                <td>{{ form.booking_status_in_app }}</td>
+                                <td>{{ form.booking_status_email }}</td>
+                            </tr>
+                            <tr>
+                                <td>Waitlist Updates</td>
+                                <td>{{ form.waitlist_in_app }}</td>
+                                <td>{{ form.waitlist_email }}</td>
+                            </tr>
+                            <tr>
+                                <td>Admin Alerts</td>
+                                <td>{{ form.admin_alerts_in_app }}</td>
+                                <td>{{ form.admin_alerts_email }}</td>
+                            </tr>
+                            <tr>
+                                <td>Security Alerts</td>
+                                <td>{{ form.security_in_app }}</td>
+                                <td>{{ form.security_email }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button type="submit" class="btn btn-success">Save Preferences</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

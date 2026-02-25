@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Departments & Semesters</h2>
+        <a href="{% url 'add_department' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i>Add Department
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Department Hierarchy</h5>
+        </div>
+        <div class="card-body">
+            {% if departments %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Total Semesters</th>
+                                <th>Semesters</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for department in departments %}
+                            <tr>
+                                <td><strong>{{ department.code }}</strong></td>
+                                <td>{{ department.name }}</td>
+                                <td>{{ department.total_semesters }}</td>
+                                <td>
+                                    {% for semester in department.semesters.all %}
+                                        <span class="badge bg-light text-dark border me-1 mb-1">{{ semester.name }}</span>
+                                    {% empty %}
+                                        <span class="text-muted">No semesters</span>
+                                    {% endfor %}
+                                </td>
+                                <td>
+                                    {% if department.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'edit_department' department.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <form method="post" action="{% url 'toggle_department_status' department.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        {% if department.is_active %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+                                        {% else %}
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Activate</button>
+                                        {% endif %}
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="text-muted mb-0">No departments found. Add your first department to auto-generate semesters.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

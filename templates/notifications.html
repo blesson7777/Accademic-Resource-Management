@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4 notification-center">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">My Notifications</h2>
+            <p class="text-muted mb-0">{{ total_notifications }} total | {{ unread_count }} unread</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if unread_count > 0 %}
+            <form method="post" action="{% url 'clear_notifications' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-primary">Mark All as Read</button>
+            </form>
+            {% endif %}
+            {% if read_notifications_exist %}
+            <form method="post" action="{% url 'delete_notifications' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Delete Read</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="notification-list">
+        {% for item in notification_cards %}
+        {% with notification=item.notification %}
+        <article
+            class="notification-card {% if not notification.is_read %}is-unread{% endif %}"
+            data-notification-id="{{ notification.id }}"
+            data-read-url="{% url 'mark_notification_read' notification.id %}"
+        >
+            <button
+                type="button"
+                class="notification-toggle"
+                data-bs-toggle="collapse"
+                data-bs-target="#notificationBody{{ notification.id }}"
+                aria-expanded="false"
+                aria-controls="notificationBody{{ notification.id }}"
+                data-notification-id="{{ notification.id }}"
+                data-is-read="{% if notification.is_read %}1{% else %}0{% endif %}"
+            >
+                <div class="notification-toggle-left">
+                    <span class="notification-dot"></span>
+                    <div class="notification-meta">
+                        <span class="notification-type">{{ notification.event_type|default:"General" }}</span>
+                        <span class="notification-time">{{ notification.timestamp|timesince }} ago</span>
+                    </div>
+                </div>
+                <div class="notification-toggle-right">
+                    <span class="notification-title">{{ notification.message|truncatechars:85 }}</span>
+                    <i class="fas fa-chevron-down notification-arrow"></i>
+                </div>
+            </button>
+
+            <div class="collapse notification-collapse" id="notificationBody{{ notification.id }}">
+                <div class="notification-body">
+                    <p class="notification-message">{{ notification.message }}</p>
+                    <div class="notification-actions">
+                        <a href="{{ item.destination_url }}" class="btn btn-sm btn-primary">Open</a>
+                        <small class="text-muted">{{ item.destination_label }}</small>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% endwith %}
+        {% empty %}
+        <div class="card">
+            <div class="card-body text-center py-4">
+                <h5 class="mb-2">No notifications yet</h5>
+                <p class="text-muted mb-0">New booking and account updates will appear here.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) {
+        return parts.pop().split(';').shift();
+    }
+    return '';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const toggles = document.querySelectorAll('.notification-toggle');
+    const csrfToken = getCookie('csrftoken');
+
+    async function markRead(notificationId, cardNode, toggleNode) {
+        try {
+            const readUrl = cardNode.getAttribute('data-read-url');
+            const response = await fetch(readUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) return;
+            const payload = await response.json();
+            cardNode.classList.remove('is-unread');
+            toggleNode.setAttribute('data-is-read', '1');
+
+            const unreadBadge = document.querySelector('a[href="/notifications/"] .badge');
+            if (unreadBadge && typeof payload.unread_count === 'number') {
+                if (payload.unread_count > 0) {
+                    unreadBadge.textContent = payload.unread_count;
+                } else {
+                    unreadBadge.remove();
+                }
+            }
+        } catch (error) {
+            // silently ignore mark-read request failures
+        }
+    }
+
+    toggles.forEach(toggle => {
+        const collapseTargetSelector = toggle.getAttribute('data-bs-target');
+        const collapseNode = document.querySelector(collapseTargetSelector);
+        if (!collapseNode) return;
+
+        collapseNode.addEventListener('show.bs.collapse', function() {
+            const notificationId = toggle.getAttribute('data-notification-id');
+            const isRead = toggle.getAttribute('data-is-read') === '1';
+            const cardNode = toggle.closest('.notification-card');
+            if (!isRead && notificationId && cardNode) {
+                markRead(notificationId, cardNode, toggle);
+            }
+        });
+
+        collapseNode.addEventListener('shown.bs.collapse', function() {
+            toggle.classList.add('is-open');
+        });
+
+        collapseNode.addEventListener('hidden.bs.collapse', function() {
+            toggle.classList.remove('is-open');
+        });
+    });
+});
+</script>
+{% endblock %}

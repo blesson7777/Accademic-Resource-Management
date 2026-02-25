@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Pending Registration Requests</h2>
+
+    <!-- Search Form -->
+    <div class="mb-4">
+        <div class="input-group">
+            <input type="text" id="pendingSearchInput" class="form-control" placeholder="Type to search pending requests by username, email, or name...">
+            <button class="btn btn-primary" type="button">Search</button>
+        </div>
+    </div>
+
+    <!-- Pending Registration Requests -->
+    <div class="card mb-5">
+        <div class="card-header bg-warning">
+            <h4>Pending Requests</h4>
+        </div>
+        <div class="card-body">
+            {% if pending_users %}
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Full Name</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in pending_users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.first_name }} {{ user.last_name }}</td>
+                        <td>
+                            {% if user.is_superuser %}
+                                <span class="badge bg-danger">Admin</span>
+                            {% else %}
+                                {{ user.profile.role }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'approve_user' user.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                            </form>
+                            <form method="post" action="{% url 'reject_user' user.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted">No pending registration requests.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('pendingSearchInput');
+    const tableBody = document.querySelector('table tbody');
+
+    // Create "No results" row
+    const noResultsRow = document.createElement('tr');
+    noResultsRow.id = 'no-results-row';
+    noResultsRow.style.display = 'none';
+    noResultsRow.innerHTML = '<td colspan="5" class="text-center text-muted py-3">No pending requests found matching your search.</td>';
+    if (tableBody) tableBody.appendChild(noResultsRow);
+
+    searchInput.addEventListener('keyup', function() {
+        const filter = searchInput.value.toLowerCase();
+        const rows = document.querySelectorAll('table tbody tr:not(#no-results-row)');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            const isVisible = text.includes(filter);
+            row.style.display = isVisible ? '' : 'none';
+            if (isVisible) visibleCount++;
+        });
+
+        if (noResultsRow) {
+            noResultsRow.style.display = visibleCount === 0 ? '' : 'none';
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="resource-hub">
+    <div class="resource-hub-hero mb-4">
+        <div class="resource-hub-hero-content">
+            <div class="resource-hub-title-wrap">
+                <h1 class="resource-hub-title mb-2">Resource Explorer</h1>
+                <p class="resource-hub-subtitle mb-0">
+                    Browse campus spaces, compare capacity and amenities, then reserve your slot.
+                </p>
+            </div>
+            <div class="resource-hub-actions">
+                {% if user.is_staff and user.is_superuser %}
+                <a href="{% url 'add_resource' %}" class="btn btn-success">Add New Resource</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="resource-hub-meta mt-3">
+            <span class="resource-meta-pill">
+                <i class="fas fa-building me-2"></i>Showing {{ resources_count }} of {{ resources_total_count }}
+            </span>
+            <span class="resource-meta-pill">
+                <i class="fas fa-filter me-2"></i>{{ active_filter_count }} active filter{{ active_filter_count|pluralize }}
+            </span>
+            {% if filter_available_only %}
+            <span class="resource-meta-pill">
+                <i class="fas fa-clock me-2"></i>Availability mode enabled
+            </span>
+            {% endif %}
+        </div>
+        {% if type_distribution %}
+        <div class="resource-type-chips mt-3">
+            {% for item in type_distribution %}
+            <span class="resource-type-chip">{{ item.label }} ({{ item.total }})</span>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card resource-filter-panel mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-xl-3 col-lg-4">
+                    <label class="form-label">Search</label>
+                    <input
+                        type="text"
+                        name="q"
+                        class="form-control"
+                        value="{{ filter_query }}"
+                        placeholder="Name, type, location..."
+                    >
+                </div>
+                <div class="col-xl-2 col-lg-3 col-md-6">
+                    <label class="form-label">Type</label>
+                    <select name="resource_type" class="form-select">
+                        <option value="">All</option>
+                        {% for code, label in resource_types %}
+                        <option value="{{ code }}" {% if filter_resource_type == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-xl-2 col-lg-2 col-md-6">
+                    <label class="form-label">Min Capacity</label>
+                    <input type="number" name="min_capacity" class="form-control" value="{{ filter_min_capacity }}" min="1">
+                </div>
+                <div class="col-xl-2 col-lg-3 col-md-4">
+                    <label class="form-label">Date</label>
+                    <input type="date" name="date" class="form-control" value="{{ filter_date }}">
+                </div>
+                <div class="col-xl-1 col-lg-2 col-md-4">
+                    <label class="form-label">Start</label>
+                    <input type="time" name="start_time" class="form-control" value="{{ filter_start_time }}">
+                </div>
+                <div class="col-xl-1 col-lg-2 col-md-4">
+                    <label class="form-label">End</label>
+                    <input type="time" name="end_time" class="form-control" value="{{ filter_end_time }}">
+                </div>
+                <div class="col-xl-4 col-lg-6 d-flex flex-wrap gap-3 pt-2">
+                    <div class="form-check m-0">
+                        <input class="form-check-input" type="checkbox" name="has_av" value="1" id="hasAVFilter" {% if filter_has_av %}checked{% endif %}>
+                        <label class="form-check-label" for="hasAVFilter">A/V Required</label>
+                    </div>
+                    <div class="form-check m-0">
+                        <input class="form-check-input" type="checkbox" name="available_only" value="1" id="availableOnlyFilter" {% if filter_available_only %}checked{% endif %}>
+                        <label class="form-check-label" for="availableOnlyFilter">Only show free slots</label>
+                    </div>
+                </div>
+                <div class="col-xl-4 col-lg-6 d-flex gap-2">
+                    <button class="btn btn-primary w-100" type="submit">Apply Filters</button>
+                    <a href="{% url 'resource_list' %}" class="btn btn-outline-secondary w-100">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4 resource-grid">
+        {% for resource in resources %}
+        <div class="col-xl-4 col-lg-6">
+            <article class="card resource-tile h-100">
+                <div class="resource-tile-media">
+                    <div id="carousel-{{ resource.id }}" class="carousel slide h-100" data-bs-ride="carousel">
+                        <div class="carousel-inner h-100">
+                            {% if resource.image1 %}
+                            <div class="carousel-item active h-100">
+                                <div class="resource-image-frame" style="background-image: url('{{ resource.image1.url }}');"></div>
+                            </div>
+                            {% else %}
+                            <div class="carousel-item active h-100">
+                                <div class="resource-image-frame resource-image-fallback">
+                                    <i class="fas fa-image fa-2x"></i>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% if resource.image2 %}
+                            <div class="carousel-item h-100">
+                                <div class="resource-image-frame" style="background-image: url('{{ resource.image2.url }}');"></div>
+                            </div>
+                            {% endif %}
+                            {% if resource.image3 %}
+                            <div class="carousel-item h-100">
+                                <div class="resource-image-frame" style="background-image: url('{{ resource.image3.url }}');"></div>
+                            </div>
+                            {% endif %}
+                            {% if resource.image4 %}
+                            <div class="carousel-item h-100">
+                                <div class="resource-image-frame" style="background-image: url('{{ resource.image4.url }}');"></div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% if resource.image2 or resource.image3 or resource.image4 %}
+                        <button class="carousel-control-prev" type="button" data-bs-target="#carousel-{{ resource.id }}" data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Previous</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#carousel-{{ resource.id }}" data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Next</span>
+                        </button>
+                        {% endif %}
+                    </div>
+                    <div class="resource-tile-badges">
+                        <span class="resource-badge resource-badge-type">{{ resource.get_resource_type_display }}</span>
+                        <span class="resource-badge resource-badge-capacity">{{ resource.capacity }} seats</span>
+                    </div>
+                </div>
+
+                <div class="card-body resource-tile-body">
+                    <div class="resource-tile-heading mb-2">
+                        <h3 class="resource-tile-title mb-1">{{ resource.name }}</h3>
+                        <p class="resource-tile-location mb-0">
+                            <i class="fas fa-location-dot me-2"></i>{{ resource.location }}
+                        </p>
+                    </div>
+
+                    <div class="resource-tile-info">
+                        <div class="resource-info-item">
+                            <i class="fas fa-video me-2"></i>
+                            <span>A/V Equipment: <strong>{{ resource.has_av_equipment|yesno:"Available,Not available" }}</strong></span>
+                        </div>
+                        <div class="resource-info-item">
+                            <i class="fas fa-clock me-2"></i>
+                            {% if resource.available_from and resource.available_to %}
+                            <span>Hours: <strong>{{ resource.available_from|time:"H:i" }} - {{ resource.available_to|time:"H:i" }}</strong></span>
+                            {% else %}
+                            <span>Hours: <strong>Not specified</strong></span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="resource-tile-footer mt-3">
+                        {% if resource.description %}
+                        <button
+                            class="btn btn-outline-info btn-sm"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#resourceDetails{{ resource.id }}"
+                            aria-expanded="false"
+                            aria-controls="resourceDetails{{ resource.id }}"
+                        >
+                            View Details
+                        </button>
+                        {% endif %}
+
+                        {% if user.is_staff and user.is_superuser %}
+                        <a href="{% url 'edit_resource' resource.id %}" class="btn btn-outline-warning btn-sm">Manage</a>
+                        {% else %}
+                        <a href="{% url 'book_resource' resource.id %}" class="btn btn-primary btn-sm">Book Now</a>
+                        {% endif %}
+                    </div>
+
+                    {% if resource.description %}
+                    <div class="collapse mt-3" id="resourceDetails{{ resource.id }}">
+                        <div class="resource-description-panel">
+                            {{ resource.description }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card resource-empty-state">
+                <div class="card-body text-center py-5">
+                    <h3 class="mb-3">No resources match your filters</h3>
+                    <p class="text-muted mb-4">Try broadening your criteria or reset all filters to view every active resource.</p>
+                    <a href="{% url 'resource_list' %}" class="btn btn-primary">Reset Filters</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

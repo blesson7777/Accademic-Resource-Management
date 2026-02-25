@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Resource System</title>
+    <!-- Bootstrap CSS for styling -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Select2 Core CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    
+    <!-- Flatpickr CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+    <!-- Custom CSS -->
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=2.5">
+
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg navbar-dark mb-4" style="z-index: 99999 !important;">
+        <div class="container">
+            <a class="navbar-brand" href="{% url 'dashboard' %}">ARS Home</a>
+            <div class="navbar-nav ms-auto">
+                {% if user.is_authenticated %}
+                    {% if user.is_staff and user.is_superuser %}
+                        {# Admin Links - now in sidebar #}
+                    {% else %}
+                        {# Regular User Links #}
+                        <a class="nav-item nav-link" href="{% url 'resource_list' %}">Resources</a>
+                        <a class="nav-item nav-link" href="{% url 'booking_calendar' %}">Calendar</a>
+                        <a class="nav-item nav-link" href="{% url 'booking_history' %}">History</a>
+                        <a class="nav-item nav-link" href="{% url 'recurring_series' %}">Series</a>
+                    {% endif %}
+                    
+                    {# Common Authenticated Links #}
+                    <a class="nav-item nav-link" href="{% url 'notifications' %}">
+                        Notifications 
+                        {% if unread_notifications_count %}
+                            <span class="badge bg-danger">{{ unread_notifications_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a class="nav-item nav-link text-warning ms-3" href="{% url 'profile' %}">Hello, {{ user.username }}</a>
+                    {% if user.is_staff and user.is_superuser %}
+                    <form action="{% url 'logout' %}" method="post" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-link nav-link" style="text-decoration: none;">Logout</button>
+                    </form>
+                    {% endif %}
+                {% else %}
+                    {# Unauthenticated Links #}
+                    <a class="nav-item nav-link" href="{% url 'login' %}">Login</a>
+                    <a class="nav-item nav-link" href="{% url 'register' %}">Register</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <div class="d-flex app-shell">
+        {% block admin_sidebar %}
+            {% if user.is_authenticated and user.is_staff and user.is_superuser %}
+                {# Admin Sidebar #}
+                <nav id="sidebarMenu" class="d-lg-block sidebar collapse">
+                    <div class="position-sticky">
+                        <div class="list-group list-group-flush mx-3 mt-4">
+                            <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted text-uppercase">
+                                <span>Admin Menu</span>
+                            </h6>
+                            
+                            <!-- Admin Home -->
+                            <a href="{% url 'admin_home' %}" class="list-group-item list-group-item-action py-2 ripple {% if request.resolver_match.url_name == 'admin_home' %}active{% endif %}">
+                                <i class="fas fa-chart-pie fa-fw me-3"></i><span>Admin Home</span>
+                            </a>
+
+                            <!-- Users Menu -->
+                            <a class="list-group-item list-group-item-action py-2 ripple d-flex justify-content-between align-items-center" data-bs-toggle="collapse" href="#usersSubmenu" role="button" aria-expanded="{% if request.resolver_match.url_name in 'manage_users admin_edit_user pending_requests blocked_users deleted_users' %}true{% else %}false{% endif %}" aria-controls="usersSubmenu">
+                                <div>
+                                    <i class="fas fa-users fa-fw me-3"></i><span>Users</span>
+                                </div>
+                                {% if pending_users_count %}
+                                    <span class="badge bg-danger rounded-pill">{{ pending_users_count }}</span>
+                                {% else %}
+                                    <i class="fas fa-chevron-down fa-xs"></i>
+                                {% endif %}
+                            </a>
+                            <div class="collapse {% if request.resolver_match.url_name in 'manage_users admin_edit_user pending_requests blocked_users deleted_users' %}show{% endif %}" id="usersSubmenu">
+                                <a href="{% url 'manage_users' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name in 'manage_users admin_edit_user' %}active{% endif %}">
+                                    <span>Manage Users</span>
+                                </a>
+                                {% if pending_users_count %}
+                                <a href="{% url 'pending_requests' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 text-warning {% if request.resolver_match.url_name == 'pending_requests' %}active{% endif %}">
+                                    <span>Pending Requests</span>
+                                    <span class="badge bg-danger ms-2">{{ pending_users_count }}</span>
+                                </a>
+                                {% endif %}
+                                <a href="{% url 'blocked_users' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'blocked_users' %}active{% endif %}">
+                                    <span>Blocked Users</span>
+                                </a>
+                                <a href="{% url 'deleted_users' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'deleted_users' %}active{% endif %}">
+                                    <span>Deleted Users</span>
+                                </a>
+                            </div>
+
+                            <!-- Resources Menu -->
+                            <a class="list-group-item list-group-item-action py-2 ripple d-flex justify-content-between align-items-center" data-bs-toggle="collapse" href="#resourcesSubmenu" role="button" aria-expanded="{% if request.resolver_match.url_name in 'manage_resources manage_blackouts add_resource edit_resource delete_resource' %}true{% else %}false{% endif %}" aria-controls="resourcesSubmenu">
+                                <div>
+                                    <i class="fas fa-boxes fa-fw me-3"></i><span>Resources</span>
+                                </div>
+                                <i class="fas fa-chevron-down fa-xs"></i>
+                            </a>
+                            <div class="collapse {% if request.resolver_match.url_name in 'manage_resources manage_blackouts add_resource edit_resource delete_resource' %}show{% endif %}" id="resourcesSubmenu">
+                                <a href="{% url 'manage_resources' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name in 'manage_resources add_resource edit_resource delete_resource' %}active{% endif %}">
+                                    <span>Manage Resources</span>
+                                </a>
+                                <a href="{% url 'manage_blackouts' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'manage_blackouts' %}active{% endif %}">
+                                    <span>Maintenance Windows</span>
+                                </a>
+                            </div>
+
+                            <!-- Bookings Menu -->
+                            <a class="list-group-item list-group-item-action py-2 ripple d-flex justify-content-between align-items-center" data-bs-toggle="collapse" href="#bookingsSubmenu" role="button" aria-expanded="{% if request.resolver_match.url_name in 'manage_requests checkin_scanner ongoing_bookings all_approved_bookings cancelled_requests reports_dashboard booking_policy audit_logs' %}true{% else %}false{% endif %}" aria-controls="bookingsSubmenu">
+                                <div>
+                                    <i class="fas fa-calendar-check fa-fw me-3"></i><span>Bookings</span>
+                                </div>
+                                {% if pending_bookings_count %}
+                                    <span class="badge bg-danger rounded-pill">{{ pending_bookings_count }}</span>
+                                {% else %}
+                                    <i class="fas fa-chevron-down fa-xs"></i>
+                                {% endif %}
+                            </a>
+                            <div class="collapse {% if request.resolver_match.url_name in 'manage_requests checkin_scanner ongoing_bookings all_approved_bookings cancelled_requests reports_dashboard booking_policy audit_logs' %}show{% endif %}" id="bookingsSubmenu">
+                                <a href="{% url 'manage_requests' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'manage_requests' %}active{% endif %}">
+                                    <span>Manage Requests</span>
+                                    {% if pending_bookings_count %}
+                                        <span class="badge bg-danger ms-2">{{ pending_bookings_count }}</span>
+                                    {% endif %}
+                                </a>
+                                <a href="{% url 'checkin_scanner' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'checkin_scanner' %}active{% endif %}">
+                                    <span>QR Check-In/Out</span>
+                                </a>
+                                <a href="{% url 'ongoing_bookings' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'ongoing_bookings' %}active{% endif %}">
+                                    <span>Ongoing Bookings</span>
+                                </a>
+                                <a href="{% url 'all_approved_bookings' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'all_approved_bookings' %}active{% endif %}">
+                                    <span>All Approved Bookings</span>
+                                </a>
+                                <a href="{% url 'cancelled_requests' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'cancelled_requests' %}active{% endif %}">
+                                    <span>Cancelled Requests</span>
+                                </a>
+                                <a href="{% url 'reports_dashboard' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'reports_dashboard' %}active{% endif %}">
+                                    <span>Reports</span>
+                                </a>
+                                <a href="{% url 'booking_policy' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'booking_policy' %}active{% endif %}">
+                                    <span>Booking Policy</span>
+                                </a>
+                                <a href="{% url 'audit_logs' %}" class="list-group-item list-group-item-action py-2 ripple ps-5 {% if request.resolver_match.url_name == 'audit_logs' %}active{% endif %}">
+                                    <span>Audit Logs</span>
+                                </a>
+                                <a href="{% url 'export_all_bookings_csv' %}" class="list-group-item list-group-item-action py-2 ripple ps-5">
+                                    <span>Export All (CSV)</span>
+                                </a>
+                            </div>
+                            <a href="{% url 'manage_departments' %}" class="list-group-item list-group-item-action py-2 ripple {% if request.resolver_match.url_name in 'manage_departments add_department edit_department' %}active{% endif %}">
+                                <i class="fas fa-sitemap fa-fw me-3"></i><span>Departments</span>
+                            </a>
+                        </div>
+                    </div>
+                </nav>
+            {% endif %}
+        {% endblock admin_sidebar %}
+
+        <!-- Main Content Area -->
+        <main class="flex-grow-1 d-flex flex-column">
+            <div class="container-fluid p-3 flex-grow-1 app-content">
+                {% if messages %}
+                    <div id="hidden-message-container" style="display: none;">
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }}">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+                {% block content %}
+                {% endblock %}
+            </div>
+            {% include 'footer.html' %}
+        </main>
+    </div>
+
+    <!-- Generic Message Modal -->
+    <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="messageModalLabel">Notification</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body" id="messageModalBody">
+            <!-- Messages will be inserted here by JavaScript -->
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap JS for Modals -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Flatpickr JS -->
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <!-- Font Awesome for icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/js/all.min.js"></script>
+    {% block extra_js %}{% endblock %}
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const messageModal = new bootstrap.Modal(document.getElementById('messageModal'));
+            const messageModalBody = document.getElementById('messageModalBody');
+            const hiddenMessageContainer = document.getElementById('hidden-message-container');
+
+            if (hiddenMessageContainer) {
+                let messagesHtml = '';
+                const alerts = hiddenMessageContainer.querySelectorAll('.alert');
+                alerts.forEach(alert => {
+                    let tone = 'danger';
+                    if (alert.classList.contains('alert-success')) {
+                        tone = 'success';
+                    } else if (alert.classList.contains('alert-warning')) {
+                        tone = 'warning';
+                    } else if (alert.classList.contains('alert-info')) {
+                        tone = 'info';
+                    }
+                    messagesHtml += `<p class="alert-text alert-${tone}">${alert.textContent.trim()}</p>`;
+                });
+
+                if (messagesHtml) {
+                    messageModalBody.innerHTML = messagesHtml;
+                    messageModal.show();
+                }
+            }
+        });
+    </script>
+
+</body>
+</html>

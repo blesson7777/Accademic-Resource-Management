@@ -1,0 +1,310 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4 text-center">My Request History</h2>
+
+    {% if history_cards %}
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 history-cards-container">
+            {% for item in history_cards %}
+            <div class="col">
+                <div class="card h-100 shadow-sm">
+                    {% if item.kind == 'series' %}
+                    {% with booking=item.booking %}
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">{{ booking.resource.name }}</h5>
+                        <span class="badge 
+                            {% if item.display_status == 'APPROVED' %}bg-success
+                            {% elif item.display_status == 'DENIED' %}bg-danger
+                            {% elif item.display_status == 'WAITLIST' %}bg-warning text-dark
+                            {% elif item.display_status == 'COMPLETED' %}bg-secondary
+                            {% elif item.display_status == 'NO_SHOW' %}bg-danger
+                            {% elif item.display_status == 'CANCELLED' %}bg-danger
+                            {% else %}bg-warning text-dark{% endif %}">
+                            {{ item.display_status }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-text">
+                            <strong><i class="fas fa-user me-2"></i>Booked By:</strong> {{ booking.user.username }}<br>
+                            <strong><i class="fas fa-tag me-2"></i>Purpose:</strong> {{ booking.get_purpose_display }}<br>
+                            <strong><i class="fas fa-sort-amount-up me-2"></i>Priority:</strong> {{ booking.priority_score }}<br>
+                            <strong><i class="fas fa-info-circle me-2"></i>Description:</strong> {{ booking.purpose_description|default:"N/A" }}<br>
+                            <strong><i class="fas fa-layer-group me-2"></i>Series:</strong> {{ item.group }}<br>
+                            <strong><i class="fas fa-redo-alt me-2"></i>Repeat Pattern:</strong> {{ item.pattern_display }}<br>
+                            <strong><i class="fas fa-hashtag me-2"></i>Occurrences:</strong> {{ item.occurrence_count }}<br>
+                            <strong><i class="fas fa-calendar-alt me-2"></i>Date Range:</strong>
+                            {{ item.series_start|date:"M d, Y" }} - {{ item.series_end|date:"M d, Y" }}<br>
+                            <strong><i class="fas fa-clock me-2"></i>Status Mix:</strong> {{ item.status_summary }}
+                        </p>
+                    </div>
+                    <div class="card-footer d-flex flex-wrap gap-2 justify-content-center">
+                        <a href="{% url 'booking_qr' booking.id %}" class="btn btn-sm btn-outline-info">QR Pass</a>
+                        <a href="{% url 'recurring_series' %}" class="btn btn-sm btn-outline-secondary">Manage Series</a>
+                    </div>
+                    {% endwith %}
+                    {% else %}
+                    {% with booking=item.booking %}
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">{{ booking.resource.name }}</h5>
+                        <span class="badge 
+                            {% if booking.status == 'APPROVED' %}bg-success
+                            {% elif booking.status == 'DENIED' %}bg-danger
+                            {% elif booking.status == 'WAITLIST' %}bg-warning text-dark
+                            {% elif booking.status == 'COMPLETED' %}bg-secondary
+                            {% elif booking.status == 'NO_SHOW' %}bg-danger
+                            {% elif booking.status == 'CANCELLED' %}bg-danger
+                            {% else %}bg-warning text-dark{% endif %}">
+                            {{ booking.status }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <p class="card-text">
+                            <strong><i class="fas fa-user me-2"></i>Booked By:</strong> {{ booking.user.username }}<br>
+                            <strong><i class="fas fa-tag me-2"></i>Purpose:</strong> {{ booking.get_purpose_display }}<br>
+                            <strong><i class="fas fa-sort-amount-up me-2"></i>Priority:</strong> {{ booking.priority_score }}<br>
+                            <strong><i class="fas fa-info-circle me-2"></i>Description:</strong> {{ booking.purpose_description|default:"N/A" }}<br>
+                            <strong><i class="fas fa-calendar-alt me-2"></i>Date:</strong> {{ booking.start_time|date:"M d, Y" }}<br>
+                            <strong><i class="fas fa-clock me-2"></i>Time:</strong> {{ booking.start_time|time:"H:i" }} - {{ booking.end_time|time:"H:i" }}<br>
+                            {% if booking.recurrence_group %}
+                            <strong><i class="fas fa-layer-group me-2"></i>Series:</strong> {{ booking.recurrence_group }}<br>
+                            <strong><i class="fas fa-redo-alt me-2"></i>Repeat Pattern:</strong> {{ booking.get_recurrence_pattern_display }}
+                            {% endif %}
+                        </p>
+                        {% if booking.maintenance_reschedule_status == 'PENDING' and booking.maintenance_suggested_start_time and booking.maintenance_suggested_end_time %}
+                        <div class="maintenance-reschedule-box mt-3">
+                            <h6 class="mb-2">Maintenance Reschedule Suggestion</h6>
+                            <p class="mb-2">
+                                Original: {{ booking.maintenance_original_start_time|date:"M d, Y H:i" }} - {{ booking.maintenance_original_end_time|date:"M d, Y H:i" }}<br>
+                                Suggested: {{ booking.maintenance_suggested_start_time|date:"M d, Y H:i" }} - {{ booking.maintenance_suggested_end_time|date:"M d, Y H:i" }}
+                            </p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-success"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#maintenanceDecisionModal"
+                                    data-action-kind="accept"
+                                    data-action-url="{% url 'accept_maintenance_reschedule' booking.id %}"
+                                    data-booking-id="{{ booking.id }}"
+                                    data-resource-name="{{ booking.resource.name }}"
+                                    data-original-slot="{{ booking.maintenance_original_start_time|date:'M d, Y H:i' }} - {{ booking.maintenance_original_end_time|date:'M d, Y H:i' }}"
+                                    data-suggested-slot="{{ booking.maintenance_suggested_start_time|date:'M d, Y H:i' }} - {{ booking.maintenance_suggested_end_time|date:'M d, Y H:i' }}"
+                                >
+                                    Accept Suggested Slot
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#maintenanceDecisionModal"
+                                    data-action-kind="decline"
+                                    data-action-url="{% url 'decline_maintenance_reschedule' booking.id %}"
+                                    data-booking-id="{{ booking.id }}"
+                                    data-resource-name="{{ booking.resource.name }}"
+                                    data-original-slot="{{ booking.maintenance_original_start_time|date:'M d, Y H:i' }} - {{ booking.maintenance_original_end_time|date:'M d, Y H:i' }}"
+                                    data-suggested-slot="{{ booking.maintenance_suggested_start_time|date:'M d, Y H:i' }} - {{ booking.maintenance_suggested_end_time|date:'M d, Y H:i' }}"
+                                >
+                                    Cancel Booking
+                                </button>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="card-footer d-flex flex-wrap gap-2 justify-content-center">
+                        {% if booking.status == 'APPROVED' %}
+                        <a href="{% url 'booking_qr' booking.id %}" class="btn btn-sm btn-outline-info">QR Pass</a>
+                        {% endif %}
+                        {% if booking.status == 'PENDING' or booking.status == 'WAITLIST' or booking.status == 'APPROVED' %}
+                        <a href="{% url 'edit_booking' booking.id %}" class="btn btn-sm btn-outline-primary">Reschedule</a>
+                        {% endif %}
+                        {% if booking.status == 'PENDING' or booking.status == 'WAITLIST' or booking.status == 'APPROVED' %}
+                            {% if booking.start_time > current_time %}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                data-bs-toggle="modal"
+                                data-bs-target="#cancelSlotModal"
+                                data-booking-id="{{ booking.id }}"
+                                data-cancel-url="{% url 'cancel_user_booking' booking.id %}"
+                                data-resource-name="{{ booking.resource.name }}"
+                                data-slot-date="{{ booking.start_time|date:'M d, Y' }}"
+                                data-slot-time="{{ booking.start_time|time:'H:i' }} - {{ booking.end_time|time:'H:i' }}"
+                            >
+                                Cancel Slot
+                            </button>
+                            {% endif %}
+                        {% endif %}
+                        {% if booking.recurrence_group %}
+                        <a href="{% url 'recurring_series' %}" class="btn btn-sm btn-outline-secondary">Manage Series</a>
+                        {% endif %}
+                    </div>
+                    {% if booking.status == 'PENDING' %}
+                    <div class="card-footer text-center">
+                        <small class="text-muted">Awaiting Admin Approval</small>
+                    </div>
+                    {% endif %}
+                    {% endwith %}
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card shadow-sm mt-5">
+            <div class="card-body text-center">
+                <h5 class="card-title">No Booking Requests Yet!</h5>
+                <p class="card-text">It looks like you haven't made any resource booking requests. Start by browsing available resources.</p>
+                <a href="{% url 'resource_list' %}" class="btn btn-primary mt-3">Browse Resources</a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="cancelSlotModal" tabindex="-1" aria-labelledby="cancelSlotModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cancelSlotModalLabel">Cancel Booking Slot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="cancelSlotForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="mb-3">Are you sure you want to cancel this booking?</p>
+                    <div class="cancel-slot-summary">
+                        <div class="cancel-slot-row">
+                            <span>Booking ID</span>
+                            <strong id="cancelBookingId">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Resource</span>
+                            <strong id="cancelResourceName">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Date</span>
+                            <strong id="cancelSlotDate">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Time</span>
+                            <strong id="cancelSlotTime">-</strong>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0 mt-3">
+                        If this was an approved slot, the next eligible waitlisted booking may be auto-approved.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Back</button>
+                    <button type="submit" class="btn btn-outline-danger">Confirm Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="maintenanceDecisionModal" tabindex="-1" aria-labelledby="maintenanceDecisionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="maintenanceDecisionModalLabel">Confirm Maintenance Decision</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="maintenanceDecisionForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="mb-3" id="maintenanceDecisionMessage">Please confirm your action for this maintenance suggestion.</p>
+                    <div class="cancel-slot-summary">
+                        <div class="cancel-slot-row">
+                            <span>Booking ID</span>
+                            <strong id="maintenanceBookingId">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Resource</span>
+                            <strong id="maintenanceResourceName">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Original Slot</span>
+                            <strong id="maintenanceOriginalSlot">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Suggested Slot</span>
+                            <strong id="maintenanceSuggestedSlot">-</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Back</button>
+                    <button type="submit" class="btn" id="maintenanceDecisionSubmitBtn">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cancelSlotModal = document.getElementById('cancelSlotModal');
+    if (cancelSlotModal) {
+        cancelSlotModal.addEventListener('show.bs.modal', function(event) {
+            const triggerButton = event.relatedTarget;
+            if (!triggerButton) return;
+
+            const bookingId = triggerButton.getAttribute('data-booking-id') || '';
+            const cancelUrl = triggerButton.getAttribute('data-cancel-url') || '';
+            const resourceName = triggerButton.getAttribute('data-resource-name') || '-';
+            const slotDate = triggerButton.getAttribute('data-slot-date') || '-';
+            const slotTime = triggerButton.getAttribute('data-slot-time') || '-';
+
+            const form = cancelSlotModal.querySelector('#cancelSlotForm');
+            form.action = cancelUrl;
+
+            cancelSlotModal.querySelector('#cancelBookingId').textContent = bookingId ? `#${bookingId}` : '-';
+            cancelSlotModal.querySelector('#cancelResourceName').textContent = resourceName;
+            cancelSlotModal.querySelector('#cancelSlotDate').textContent = slotDate;
+            cancelSlotModal.querySelector('#cancelSlotTime').textContent = slotTime;
+        });
+    }
+
+    const maintenanceDecisionModal = document.getElementById('maintenanceDecisionModal');
+    if (maintenanceDecisionModal) {
+        maintenanceDecisionModal.addEventListener('show.bs.modal', function(event) {
+            const triggerButton = event.relatedTarget;
+            if (!triggerButton) return;
+
+            const actionKind = triggerButton.getAttribute('data-action-kind') || 'accept';
+            const actionUrl = triggerButton.getAttribute('data-action-url') || '';
+            const bookingId = triggerButton.getAttribute('data-booking-id') || '';
+            const resourceName = triggerButton.getAttribute('data-resource-name') || '-';
+            const originalSlot = triggerButton.getAttribute('data-original-slot') || '-';
+            const suggestedSlot = triggerButton.getAttribute('data-suggested-slot') || '-';
+
+            const form = maintenanceDecisionModal.querySelector('#maintenanceDecisionForm');
+            const title = maintenanceDecisionModal.querySelector('#maintenanceDecisionModalLabel');
+            const message = maintenanceDecisionModal.querySelector('#maintenanceDecisionMessage');
+            const submitBtn = maintenanceDecisionModal.querySelector('#maintenanceDecisionSubmitBtn');
+
+            form.action = actionUrl;
+            maintenanceDecisionModal.querySelector('#maintenanceBookingId').textContent = bookingId ? `#${bookingId}` : '-';
+            maintenanceDecisionModal.querySelector('#maintenanceResourceName').textContent = resourceName;
+            maintenanceDecisionModal.querySelector('#maintenanceOriginalSlot').textContent = originalSlot;
+            maintenanceDecisionModal.querySelector('#maintenanceSuggestedSlot').textContent = suggestedSlot;
+
+            if (actionKind === 'decline') {
+                title.textContent = 'Cancel Booking Confirmation';
+                message.textContent = 'You are about to cancel this booking instead of accepting the maintenance suggestion.';
+                submitBtn.className = 'btn btn-outline-danger';
+                submitBtn.textContent = 'Confirm Cancel Booking';
+            } else {
+                title.textContent = 'Accept Suggested Reschedule';
+                message.textContent = 'Confirm that you want to accept this suggested maintenance reschedule slot.';
+                submitBtn.className = 'btn btn-outline-success';
+                submitBtn.textContent = 'Confirm Accept';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

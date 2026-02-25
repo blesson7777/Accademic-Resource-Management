@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f7fb;font-family:Arial,sans-serif;color:#14233b;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f7fb;padding:24px 12px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="620" cellspacing="0" cellpadding="0" style="max-width:620px;background-color:#ffffff;border:1px solid #dbe4f0;border-radius:10px;overflow:hidden;">
+                    <tr>
+                        <td style="background:linear-gradient(90deg,#0b2f5a,#184c8b);padding:20px 24px;color:#ffffff;">
+                            <h1 style="margin:0;font-size:20px;line-height:1.4;">{{ app_name }}</h1>
+                            <p style="margin:6px 0 0 0;font-size:13px;opacity:0.92;">{{ event_label }}</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:24px;">
+                            <p style="margin:0 0 14px 0;font-size:15px;">Hello {{ full_name }},</p>
+                            <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;">
+                                {{ message_body|linebreaksbr }}
+                            </p>
+                            {% if action_hint %}
+                            <div style="margin:18px 0;padding:14px 16px;border:1px solid #d9e4f6;border-radius:8px;background-color:#f7faff;">
+                                <p style="margin:0;font-size:14px;color:#2f4f78;">
+                                    <strong>Next Step:</strong> {{ action_hint }}
+                                </p>
+                            </div>
+                            {% endif %}
+                            <p style="margin:0;font-size:13px;color:#425b7d;line-height:1.6;">
+                                Support: <a href="mailto:{{ support_email }}" style="color:#184c8b;text-decoration:none;">{{ support_email }}</a>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="border-top:1px solid #dbe4f0;padding:16px 24px;background-color:#f9fbff;font-size:12px;color:#586b85;">
+                            Regards,<br>
+                            {{ app_name }} Team
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:12px 24px;background-color:#ffffff;font-size:11px;color:#7a8aa1;">
+                            Copyright {{ current_year }} {{ app_name }}. All rights reserved.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

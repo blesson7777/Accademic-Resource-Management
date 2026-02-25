@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4 calendar-view-shell">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Booking Calendar</h2>
+        <div>
+            <a href="{% url 'export_my_bookings_csv' %}" class="btn btn-outline-primary btn-sm">Export CSV</a>
+            <a href="{% url 'export_my_bookings_ics' %}" class="btn btn-outline-success btn-sm">Export ICS</a>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <div id="bookingCalendar"></div>
+        </div>
+    </div>
+
+    <div class="card mt-3 calendar-day-details-card">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+                <h5 class="mb-1" id="dayDetailsTitle">Daily Schedule Overview</h5>
+                <p class="text-muted mb-0" id="dayDetailsSubtitle">Click a date in the calendar to view booked slots, free periods, and waitlist queue.</p>
+            </div>
+            <div class="calendar-day-picker-wrap">
+                <label for="dayDetailsDate" class="form-label mb-1 small">Date</label>
+                <input type="date" id="dayDetailsDate" class="form-control form-control-sm" value="{{ calendar_default_date }}">
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="dayDetailsSummary" class="calendar-day-summary mb-3"></div>
+            <div id="dayDetailsResources" class="calendar-day-grid">
+                <p class="text-muted mb-0">Select a date to load details.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.18/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const calendarEl = document.getElementById('bookingCalendar');
+    const dayDetailsDateInput = document.getElementById('dayDetailsDate');
+    const dayDetailsTitle = document.getElementById('dayDetailsTitle');
+    const dayDetailsSummary = document.getElementById('dayDetailsSummary');
+    const dayDetailsResources = document.getElementById('dayDetailsResources');
+    const dayDetailsUrl = '{% url "calendar_day_details" %}';
+    let dayDetailsRequestId = 0;
+
+    function escapeHtml(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function renderSlotRows(items, mode) {
+        if (!items || !items.length) {
+            const emptyText = mode === 'free'
+                ? 'No free periods'
+                : mode === 'waitlist'
+                    ? 'No waitlisted requests'
+                    : mode === 'maintenance'
+                        ? 'No maintenance logs'
+                        : 'No bookings';
+            return `<p class="calendar-day-empty">${emptyText}</p>`;
+        }
+        const slotClass = mode === 'maintenance' ? 'calendar-day-slot is-maintenance' : 'calendar-day-slot';
+        return items.map(item => `<p class="${slotClass}">${escapeHtml(item.label)}</p>`).join('');
+    }
+
+    function renderDayDetails(payload) {
+        dayDetailsTitle.textContent = `Daily Schedule Overview (${payload.date})`;
+        const summary = payload.summary || {};
+        dayDetailsSummary.innerHTML = `
+            <span class="calendar-day-pill">Resources: ${summary.resource_count || 0}</span>
+            <span class="calendar-day-pill">Booked: ${summary.booked_count || 0}</span>
+            <span class="calendar-day-pill">Waitlist: ${summary.waitlist_count || 0}</span>
+            <span class="calendar-day-pill">Maintenance: ${summary.maintenance_count || 0}</span>
+            <span class="calendar-day-pill">Free Periods: ${summary.free_period_count || 0}</span>
+        `;
+
+        if (!payload.resources || !payload.resources.length) {
+            dayDetailsResources.innerHTML = '<p class="calendar-day-empty">No active resources found.</p>';
+            return;
+        }
+
+        dayDetailsResources.innerHTML = payload.resources.map(resource => `
+            <article class="calendar-day-resource-card">
+                <div class="calendar-day-resource-head">
+                    <h6>${escapeHtml(resource.name)}</h6>
+                    <span>${escapeHtml(resource.resource_type)}</span>
+                </div>
+                <p class="calendar-day-resource-location">${escapeHtml(resource.location || 'Location not set')}</p>
+                <div class="calendar-day-resource-section">
+                    <label>Booked Slots</label>
+                    ${renderSlotRows(resource.booked_slots, 'booked')}
+                </div>
+                <div class="calendar-day-resource-section">
+                    <label>Waitlist</label>
+                    ${renderSlotRows(resource.waitlist_slots, 'waitlist')}
+                </div>
+                <div class="calendar-day-resource-section">
+                    <label>Maintenance Logs</label>
+                    ${renderSlotRows(resource.maintenance_slots, 'maintenance')}
+                </div>
+                <div class="calendar-day-resource-section">
+                    <label>Free Periods</label>
+                    ${renderSlotRows(resource.free_periods, 'free')}
+                </div>
+            </article>
+        `).join('');
+    }
+
+    async function loadDayDetails(dateValue) {
+        if (!dateValue) return;
+        const requestId = ++dayDetailsRequestId;
+        dayDetailsSummary.textContent = 'Loading day details...';
+        dayDetailsResources.innerHTML = '<p class="calendar-day-empty">Loading resource slots...</p>';
+
+        try {
+            const response = await fetch(`${dayDetailsUrl}?date=${encodeURIComponent(dateValue)}`, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) {
+                throw new Error('Failed to load day details.');
+            }
+            const payload = await response.json();
+            if (requestId !== dayDetailsRequestId) return;
+            renderDayDetails(payload);
+        } catch (error) {
+            if (requestId !== dayDetailsRequestId) return;
+            dayDetailsSummary.textContent = 'Could not load day details right now.';
+            dayDetailsResources.innerHTML = '<p class="calendar-day-empty">Unable to load daily slots.</p>';
+        }
+    }
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        height: 'auto',
+        dayMaxEventRows: window.matchMedia('(max-width: 767.98px)').matches ? 2 : 4,
+        dayMaxEvents: window.matchMedia('(max-width: 767.98px)').matches ? 2 : 4,
+        eventMaxStack: window.matchMedia('(max-width: 767.98px)').matches ? 2 : 4,
+        moreLinkClick: 'day',
+        events: '{% url "bookings_feed" %}',
+        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        },
+        eventDidMount: function(info) {
+            const startLabel = info.event.start
+                ? info.event.start.toLocaleString([], { hour12: false })
+                : '';
+            const endLabel = info.event.end
+                ? info.event.end.toLocaleString([], { hour12: false })
+                : '';
+            const rangeLabel = startLabel && endLabel ? `${startLabel} - ${endLabel}` : startLabel || '';
+            info.el.title = rangeLabel ? `${info.event.title}\n${rangeLabel}` : info.event.title;
+        },
+        dateClick: function(info) {
+            if (dayDetailsDateInput) {
+                dayDetailsDateInput.value = info.dateStr;
+            }
+            loadDayDetails(info.dateStr);
+        },
+        eventClick: function(info) {
+            if (!info.event.start) return;
+            const clickedDate = info.event.start.toISOString().slice(0, 10);
+            if (dayDetailsDateInput) {
+                dayDetailsDateInput.value = clickedDate;
+            }
+            loadDayDetails(clickedDate);
+        }
+    });
+    calendar.render();
+
+    if (dayDetailsDateInput) {
+        dayDetailsDateInput.addEventListener('change', function() {
+            loadDayDetails(this.value);
+        });
+        if (dayDetailsDateInput.value) {
+            loadDayDetails(dayDetailsDateInput.value);
+        }
+    }
+});
+</script>
+{% endblock %}

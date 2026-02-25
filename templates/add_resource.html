@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white text-center">
+                <h3>Add New Resource</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    {# Basic Resource Info #}
+                    <h5 class="mb-3 border-bottom pb-2">Resource Details</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.name.id_for_label }}" class="form-label">Name</label>
+                            {{ form.name }}
+                            {% if form.name.errors %}
+                                <div class="text-danger">{{ form.name.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.resource_type.id_for_label }}" class="form-label">Type</label>
+                            {{ form.resource_type }}
+                            {% if form.resource_type.errors %}
+                                <div class="text-danger">{{ form.resource_type.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.capacity.id_for_label }}" class="form-label">Capacity</label>
+                            {{ form.capacity }}
+                            {% if form.capacity.errors %}
+                                <div class="text-danger">{{ form.capacity.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.location.id_for_label }}" class="form-label">Location</label>
+                            {{ form.location }}
+                            {% if form.location.errors %}
+                                <div class="text-danger">{{ form.location.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger">{{ form.description.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    {# Availability Times #}
+                    <h5 class="mb-3 border-bottom pb-2 mt-4">Availability</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.available_from.id_for_label }}" class="form-label">Available From</label>
+                            {{ form.available_from }}
+                            {% if form.available_from.errors %}
+                                <div class="text-danger">{{ form.available_from.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.available_to.id_for_label }}" class="form-label">Available To</label>
+                            {{ form.available_to }}
+                            {% if form.available_to.errors %}
+                                <div class="text-danger">{{ form.available_to.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="mb-3 form-check">
+                        {{ form.has_av_equipment }}
+                        <label class="form-check-label" for="{{ form.has_av_equipment.id_for_label }}">Has A/V Equipment</label>
+                        {% if form.has_av_equipment.errors %}
+                            <div class="text-danger">{{ form.has_av_equipment.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3 form-check">
+                        {{ form.is_active }}
+                        <label class="form-check-label" for="{{ form.is_active.id_for_label }}">Is Active</label>
+                        {% if form.is_active.errors %}
+                            <div class="text-danger">{{ form.is_active.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    {# Images #}
+                    <h5 class="mb-3 border-bottom pb-2 mt-4">Resource Images (Max 4)</h5>
+                    <div class="mb-3">
+                        <label for="{{ form.image1.id_for_label }}" class="form-label">Image 1</label>
+                        {{ form.image1 }}
+                        {% if form.image1.errors %}
+                            <div class="text-danger">{{ form.image1.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.image2.id_for_label }}" class="form-label">Image 2</label>
+                        {{ form.image2 }}
+                        {% if form.image2.errors %}
+                            <div class="text-danger">{{ form.image2.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.image3.id_for_label }}" class="form-label">Image 3</label>
+                        {{ form.image3 }}
+                        {% if form.image3.errors %}
+                            <div class="text-danger">{{ form.image3.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.image4.id_for_label }}" class="form-label">Image 4</label>
+                        {{ form.image4 }}
+                        {% if form.image4.errors %}
+                            <div class="text-danger">{{ form.image4.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mt-4 text-center">
+                        <button type="submit" class="btn btn-success btn-lg px-5 me-2">Save Resource</button>
+                        <a href="{% url 'manage_resources' %}" class="btn btn-secondary btn-lg px-5 action-button">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        flatpickr(".flatpickr-time-picker", {
+            enableTime: true,
+            noCalendar: true,
+            dateFormat: "H:i",
+            time_24hr: true
+        });
+    });
+</script>
+{% endblock extra_js %}

@@ -1,0 +1,112 @@
+/* static/admin/css/custom_admin.css */
+
+:root {
+    --primary-color: #00f3ff;
+    --dark-bg-color: #0d0d1e;
+    --admin-deep-navy: #0f172a;
+    --admin-light-slate: #1e293b;
+    --admin-cyan-glow: rgba(6, 182, 212, 0.2);
+    --admin-header-cyan: #06b6d4;
+    --admin-text-white: #ffffff;
+    --border-color: rgba(0, 243, 255, 0.3);
+}
+
+/* --- GLOBAL ADMIN STYLES --- */
+body, #container {
+    background-color: var(--dark-bg-color) !important;
+    color: var(--admin-text-white) !important;
+}
+
+#header {
+    background-color: var(--admin-deep-navy) !important;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--primary-color) !important;
+}
+
+#header a:link, #header a:visited {
+    color: var(--primary-color) !important;
+}
+
+#branding h1 a:link, #branding h1 a:visited {
+    color: var(--primary-color) !important;
+}
+
+.module h2, .module caption, .inline-group h2 {
+    background-color: var(--admin-light-slate) !important;
+    color: var(--admin-header-cyan) !important;
+}
+
+div.breadcrumbs {
+    background: var(--admin-deep-navy) !important;
+    border-bottom: 1px solid var(--admin-cyan-glow);
+}
+
+/* --- LAYOUT FIX --- */
+#content {
+    padding-bottom: 50px; /* Ensure space for footer */
+}
+
+#footer {
+    background-color: var(--admin-deep-navy) !important;
+    color: var(--text-color-dark);
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    z-index: 100;
+}
+
+/* --- TABLE STYLING (HIGH SPECIFICITY) --- */
+#changelist .results, #changelist-form .results, .results table {
+    background-color: var(--admin-deep-navy) !important;
+}
+
+#changelist table, #changelist th, #changelist td {
+    border: 1px solid var(--admin-cyan-glow) !important;
+}
+
+#changelist #result_list thead th {
+    background-color: var(--admin-deep-navy) !important;
+    color: var(--admin-header-cyan) !important;
+    border-bottom: 2px solid var(--admin-cyan-glow) !important;
+    font-weight: bold;
+}
+
+#changelist #result_list tr {
+    color: var(--admin-text-white) !important;
+    background-color: var(--admin-deep-navy) !important;
+}
+
+#changelist #result_list tr:nth-child(even) {
+    background-color: var(--admin-light-slate) !important;
+}
+
+#changelist #result_list tr:hover, #changelist #result_list tr:hover td {
+    background-color: var(--admin-cyan-glow) !important;
+    color: var(--primary-color) !important;
+}
+
+#changelist #result_list th a, #changelist #result_list td a {
+    color: var(--primary-color);
+}
+
+#changelist #result_list td a:hover {
+    text-decoration: underline;
+}
+
+/* --- OTHER ADMIN ELEMENTS --- */
+.actions {
+    background-color: var(--admin-light-slate) !important;
+    border-top: 1px solid var(--admin-cyan-glow);
+    border-bottom: 1px solid var(--admin-cyan-glow);
+}
+
+.button, input[type=submit], input[type=button], .submit-row input, a.button {
+    background: var(--admin-deep-navy);
+    color: var(--primary-color);
+    border: 1px solid var(--primary-color);
+}
+
+.button:hover, input[type=submit]:hover, input[type=button]:hover, .submit-row input:hover, a.button:hover {
+    background: var(--primary-color);
+    color: var(--dark-bg-color);
+}

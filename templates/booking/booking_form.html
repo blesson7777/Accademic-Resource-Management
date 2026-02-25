@@ -1,0 +1,422 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10 col-lg-8"> {# Wider column for the form #}
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white text-center">
+                <h3>Book {{ resource.name }}</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    {# Date and Time Selection #}
+                    <h5 class="mb-3 border-bottom pb-2">Booking Period</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.start_time.id_for_label }}" class="form-label">Start Time</label>
+                            {{ form.start_time }}
+                            {% if form.start_time.errors %}
+                                <div class="text-danger">{{ form.start_time.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.end_time.id_for_label }}" class="form-label">End Time</label>
+                            {{ form.end_time }}
+                            {% if form.end_time.errors %}
+                                <div class="text-danger">{{ form.end_time.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="form-check mt-2">
+                                {{ form.is_recurring }}
+                                <label class="form-check-label" for="{{ form.is_recurring.id_for_label }}">Recurring Booking</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4" id="recurrence_pattern_wrapper" style="display: none;">
+                            <label for="{{ form.recurrence_pattern.id_for_label }}" class="form-label">Repeat Pattern</label>
+                            {{ form.recurrence_pattern }}
+                            {% if form.recurrence_pattern.errors %}
+                                <div class="text-danger">{{ form.recurrence_pattern.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4" id="recurrence_count_wrapper" style="display: none;">
+                            <label for="{{ form.recurrence_count.id_for_label }}" class="form-label">Occurrences</label>
+                            {{ form.recurrence_count }}
+                            {% if form.recurrence_count.errors %}
+                                <div class="text-danger">{{ form.recurrence_count.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <div class="form-check">
+                                {{ form.join_waitlist_if_conflict }}
+                                <label class="form-check-label" for="{{ form.join_waitlist_if_conflict.id_for_label }}">
+                                    Join waitlist automatically if selected slot overlaps an approved booking
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div
+                        class="booking-availability-panel mb-3"
+                        id="bookingAvailabilityPanel"
+                        data-availability-url="{% url 'resource_availability' resource.id %}"
+                    >
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h6 class="booking-availability-title mb-0">Available Time Periods</h6>
+                            <div class="booking-availability-date-wrap">
+                                <label for="availabilityDate" class="form-label mb-1 small">Selected Date</label>
+                                <input type="date" id="availabilityDate" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                        <p class="booking-availability-meta mb-2" id="availabilityStatus">Select a date to view free and waitlisted periods.</p>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <div class="booking-availability-box">
+                                    <h6>Free Periods</h6>
+                                    <div id="availabilityFreePeriods" class="booking-availability-list"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="booking-availability-box">
+                                    <h6>Approved Bookings</h6>
+                                    <div id="availabilityApprovedSlots" class="booking-availability-list"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="booking-availability-box">
+                                    <h6>Waitlist Queue</h6>
+                                    <div id="availabilityWaitlistSlots" class="booking-availability-list"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {# Personal Details #}
+                    <h5 class="mb-3 border-bottom pb-2 mt-4">Your Details</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.first_name.id_for_label }}" class="form-label">First Name</label>
+                            {{ form.first_name }}
+                            {% if form.first_name.errors %}
+                                <div class="text-danger">{{ form.first_name.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.last_name.id_for_label }}" class="form-label">Last Name</label>
+                            {{ form.last_name }}
+                            {% if form.last_name.errors %}
+                                <div class="text-danger">{{ form.last_name.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="{{ form.department.id_for_label }}" class="form-label">Department</label>
+                            {{ form.department }}
+                            {% if form.department.errors %}
+                                <div class="text-danger">{{ form.department.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.semester.id_for_label }}" class="form-label">Semester (Optional)</label>
+                            {{ form.semester }}
+                            {% if form.semester.errors %}
+                                <div class="text-danger">{{ form.semester.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.id_number.id_for_label }}" class="form-label">ID Number</label>
+                            {{ form.id_number }}
+                            {% if form.id_number.errors %}
+                                <div class="text-danger">{{ form.id_number.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {# Purpose Details #}
+                    <h5 class="mb-3 border-bottom pb-2 mt-4">Purpose of Booking</h5>
+                    <div class="mb-3">
+                        <label for="{{ form.purpose.id_for_label }}" class="form-label">Purpose</label>
+                        {{ form.purpose }}
+                        {% if form.purpose.errors %}
+                            <div class="text-danger">{{ form.purpose.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="{{ form.purpose_description.id_for_label }}" class="form-label">Description of Purpose</label>
+                        {{ form.purpose_description }}
+                        {% if form.purpose_description.errors %}
+                            <div class="text-danger">{{ form.purpose_description.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-4 text-center">
+                        <button type="submit" class="btn btn-success btn-lg px-5 me-2">Send Request</button>
+                        <button type="reset" class="btn btn-warning btn-lg px-5 me-2">Clear Form</button>
+                        <a href="{% url 'resource_list' %}" class="btn btn-secondary btn-lg px-5 action-button">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Flatpickr Logic
+        const startTimeInput = document.getElementById('datetimepicker1');
+        const endTimeInput = document.getElementById('datetimepicker2');
+
+        const minDateOverall = startTimeInput.dataset.minDate; // Overall min date (now)
+        const maxDateOverall = startTimeInput.dataset.maxDate; // Overall max date (10 days from now)
+        const minTimeOverall = startTimeInput.dataset.minTime; // Resource available from
+        const maxTimeOverall = startTimeInput.dataset.maxTime; // Resource available to
+
+
+        const startFlatpickr = flatpickr(startTimeInput, {
+            enableTime: true,
+            dateFormat: "Y-m-d H:i",
+            minDate: minDateOverall,
+            maxDate: maxDateOverall,
+            minTime: minTimeOverall,
+            maxTime: maxTimeOverall,
+            time_24hr: true,
+            onChange: function(selectedDates, dateStr, instance) {
+                const startDate = selectedDates[0];
+                if (startDate) {
+                    endFlatpickr.set('minDate', startDate);
+                    
+                    // Enforce 5-day duration limit from start date
+                    const maxEndDate = new Date(startDate);
+                    maxEndDate.setDate(startDate.getDate() + 5);
+                    // Ensure maxEndDate doesn't exceed the overall maxDate
+                    endFlatpickr.set('maxDate', maxEndDate > new Date(maxDateOverall) ? new Date(maxDateOverall) : maxEndDate);
+                } else {
+                    endFlatpickr.set('minDate', minDateOverall);
+                }
+            }
+        });
+
+        const endFlatpickr = flatpickr(endTimeInput, {
+            enableTime: true,
+            dateFormat: "Y-m-d H:i",
+            minDate: minDateOverall,
+            maxDate: maxDateOverall,
+            minTime: minTimeOverall,
+            maxTime: maxTimeOverall,
+            time_24hr: true,
+            onChange: function(selectedDates, dateStr, instance) {
+                const endDate = selectedDates[0];
+                if (endDate) {
+                    startFlatpickr.set('maxDate', endDate);
+                } else {
+                    startFlatpickr.set('maxDate', maxDateOverall);
+                }
+            }
+        });
+
+        // Available periods by selected date
+        const availabilityPanel = document.getElementById('bookingAvailabilityPanel');
+        const availabilityDateInput = document.getElementById('availabilityDate');
+        const availabilityStatus = document.getElementById('availabilityStatus');
+        const availabilityFreePeriods = document.getElementById('availabilityFreePeriods');
+        const availabilityApprovedSlots = document.getElementById('availabilityApprovedSlots');
+        const availabilityWaitlistSlots = document.getElementById('availabilityWaitlistSlots');
+        const availabilityUrl = availabilityPanel ? availabilityPanel.dataset.availabilityUrl : '';
+        let availabilityRequestId = 0;
+
+        function extractDateValue(dateTimeText) {
+            if (!dateTimeText || !dateTimeText.includes(' ')) return '';
+            return dateTimeText.split(' ')[0];
+        }
+
+        function buildRows(items, mode) {
+            if (!items || !items.length) {
+                const emptyText = mode === 'free' ? 'No free periods' : mode === 'approved' ? 'No approved slots' : 'No waitlisted slots';
+                return `<p class="booking-availability-empty">${emptyText}</p>`;
+            }
+            return items.map(item => {
+                if (mode === 'free') {
+                    return `
+                        <button
+                            type="button"
+                            class="availability-slot-chip"
+                            data-start-value="${item.start_value}"
+                            data-end-value="${item.end_value}"
+                        >
+                            ${item.label}
+                        </button>
+                    `;
+                }
+                return `<p class="booking-availability-item">${item.label}</p>`;
+            }).join('');
+        }
+
+        async function loadAvailabilityForDate(dateValue) {
+            if (!availabilityUrl || !dateValue) return;
+
+            const requestId = ++availabilityRequestId;
+            availabilityStatus.textContent = 'Loading available periods...';
+
+            try {
+                const response = await fetch(`${availabilityUrl}?date=${encodeURIComponent(dateValue)}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                if (!response.ok) {
+                    throw new Error('Failed to load availability data.');
+                }
+                const payload = await response.json();
+                if (requestId !== availabilityRequestId) return;
+
+                availabilityStatus.textContent = payload.message || 'Availability loaded.';
+                availabilityFreePeriods.innerHTML = buildRows(payload.free_periods, 'free');
+                availabilityApprovedSlots.innerHTML = buildRows(payload.approved_slots, 'approved');
+                availabilityWaitlistSlots.innerHTML = buildRows(payload.waitlist_slots, 'waitlist');
+            } catch (error) {
+                if (requestId !== availabilityRequestId) return;
+                availabilityStatus.textContent = 'Could not load available periods right now.';
+                availabilityFreePeriods.innerHTML = '<p class="booking-availability-empty">No free periods</p>';
+                availabilityApprovedSlots.innerHTML = '<p class="booking-availability-empty">No approved slots</p>';
+                availabilityWaitlistSlots.innerHTML = '<p class="booking-availability-empty">No waitlisted slots</p>';
+            }
+        }
+
+        if (availabilityPanel && availabilityDateInput) {
+            const initialDate = extractDateValue(startTimeInput.value) || (new Date().toISOString().split('T')[0]);
+            availabilityDateInput.value = initialDate;
+            loadAvailabilityForDate(initialDate);
+
+            availabilityDateInput.addEventListener('change', function() {
+                loadAvailabilityForDate(this.value);
+            });
+
+            availabilityFreePeriods.addEventListener('click', function(event) {
+                const chip = event.target.closest('.availability-slot-chip');
+                if (!chip) return;
+                const startValue = chip.getAttribute('data-start-value');
+                const endValue = chip.getAttribute('data-end-value');
+                if (startValue) {
+                    startFlatpickr.setDate(startValue, true, 'Y-m-d H:i');
+                }
+                if (endValue) {
+                    endFlatpickr.setDate(endValue, true, 'Y-m-d H:i');
+                }
+            });
+        }
+
+        startTimeInput.addEventListener('change', function() {
+            if (!availabilityDateInput) return;
+            const selectedDate = extractDateValue(startTimeInput.value);
+            if (!selectedDate) return;
+            availabilityDateInput.value = selectedDate;
+            loadAvailabilityForDate(selectedDate);
+        });
+
+        // Department + semester loading logic
+        const departmentSelect = document.getElementById('id_department');
+        const semesterSelect = document.getElementById('id_semester');
+        const hasSelect2 = Boolean(window.jQuery && window.jQuery.fn && window.jQuery.fn.select2);
+        const departmentSelectJq = hasSelect2 ? $('#id_department') : null;
+        const semesterSelectJq = hasSelect2 ? $('#id_semester') : null;
+        const recurringCheckbox = document.getElementById('id_is_recurring');
+        const recurrencePatternWrapper = document.getElementById('recurrence_pattern_wrapper');
+        const recurrenceCountWrapper = document.getElementById('recurrence_count_wrapper');
+        let semesterRequestSequence = 0;
+
+        if (hasSelect2 && departmentSelectJq && departmentSelectJq.length) {
+            departmentSelectJq.select2({
+                theme: "bootstrap-5",
+                placeholder: "Select Department",
+                allowClear: true,
+                width: '100%'
+            });
+        }
+
+        if (hasSelect2 && semesterSelectJq && semesterSelectJq.length) {
+            semesterSelectJq.select2({
+                theme: "bootstrap-5",
+                placeholder: "Select Semester",
+                allowClear: true,
+                width: '100%'
+            });
+        }
+
+        function resetSemesterOptions() {
+            if (!semesterSelect) return;
+            semesterSelect.innerHTML = '<option value="">--- Select Semester ---</option>';
+        }
+
+        function refreshSemesterSelect2() {
+            if (!hasSelect2 || !semesterSelectJq || !semesterSelectJq.length) return;
+            semesterSelectJq.trigger('change.select2');
+        }
+
+        async function loadSemesters(departmentId, selectedSemesterId) {
+            if (!semesterSelect) return;
+            const requestId = ++semesterRequestSequence;
+            resetSemesterOptions();
+            semesterSelect.disabled = true;
+            if (!departmentId) {
+                semesterSelect.disabled = false;
+                refreshSemesterSelect2();
+                return;
+            }
+
+            try {
+                const response = await fetch('{% url "semesters_by_department" %}?department_id=' + encodeURIComponent(departmentId));
+                if (!response.ok) return;
+                const payload = await response.json();
+                if (requestId !== semesterRequestSequence) return;
+                (payload.semesters || []).forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item.id;
+                    option.textContent = item.name;
+                    if (selectedSemesterId && String(selectedSemesterId) === String(item.id)) {
+                        option.selected = true;
+                    }
+                    semesterSelect.appendChild(option);
+                });
+            } catch (error) {
+                // Keep default option on failure
+            } finally {
+                if (requestId === semesterRequestSequence) {
+                    semesterSelect.disabled = false;
+                    refreshSemesterSelect2();
+                }
+            }
+        }
+
+        if (departmentSelect && semesterSelect) {
+            departmentSelect.addEventListener('change', function() {
+                loadSemesters(this.value, '');
+            });
+            loadSemesters(departmentSelect.value, '{{ form.semester.value|default:"" }}');
+        }
+
+        function toggleRecurringFields() {
+            const enabled = recurringCheckbox && recurringCheckbox.checked;
+            recurrencePatternWrapper.style.display = enabled ? 'block' : 'none';
+            recurrenceCountWrapper.style.display = enabled ? 'block' : 'none';
+        }
+
+        if (recurringCheckbox) {
+            recurringCheckbox.addEventListener('change', toggleRecurringFields);
+            toggleRecurringFields();
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card hud-card">
+            <div class="card-header">IDENTITY SCAN</div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="mb-3">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <fieldset class="form-group">
+                        <legend class="border-bottom mb-4 pb-2">Access Credentials</legend>
+
+                        <div class="mb-3">
+                            {{ form.username.label_tag }}
+                            {{ form.username }}
+                            {% if form.username.errors %}
+                                <div class="text-danger mt-1">{{ form.username.errors }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.password.label_tag }}
+                            <div class="input-group">
+                                {{ form.password }}
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary password-toggle"
+                                    data-target="id_password"
+                                    aria-label="Show password"
+                                >
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            {% if form.password.errors %}
+                                <div class="text-danger mt-1">{{ form.password.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </fieldset>
+
+                    <div class="form-group pt-3 text-center">
+                        <button type="submit" class="btn btn-primary btn-lg w-100">AUTHENTICATE</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-muted text-center">
+                Need an account? <a href="{% url 'register' %}">Sign Up Now</a>
+                <br>
+                Forgot password? <a href="{% url 'forgot_password' %}">Reset with OTP</a>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const placeholderMap = {
+        'username': 'EX: ALPHA_LEADER_01',
+        'password': 'ENTER_SECURE_PHRASE'
+    };
+
+    for (const [fieldName, placeholderText] of Object.entries(placeholderMap)) {
+        const input = document.getElementById(`id_${fieldName}`);
+        if (input) {
+            const label = document.querySelector(`label[for=id_${fieldName}]`);
+            if (label && input.placeholder === label.innerText) {
+                input.placeholder = '';
+            }
+            input.placeholder = placeholderText;
+        }
+    }
+
+    const passwordToggleButtons = document.querySelectorAll('.password-toggle');
+    passwordToggleButtons.forEach((button) => {
+        const targetId = button.getAttribute('data-target');
+        const targetInput = document.getElementById(targetId);
+        if (!targetInput) return;
+
+        button.addEventListener('click', function() {
+            const shouldShow = targetInput.type === 'password';
+            targetInput.type = shouldShow ? 'text' : 'password';
+            this.setAttribute('aria-label', shouldShow ? 'Hide password' : 'Show password');
+            const icon = this.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('fa-eye', !shouldShow);
+                icon.classList.toggle('fa-eye-slash', shouldShow);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

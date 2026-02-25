@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Booking Policy & Quotas</h2>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.label.label }}</label>
+                        {{ form.label }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.user_daily_limit.label }}</label>
+                        {{ form.user_daily_limit }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.user_weekly_limit.label }}</label>
+                        {{ form.user_weekly_limit }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.department_daily_limit.label }}</label>
+                        {{ form.department_daily_limit }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.department_weekly_limit.label }}</label>
+                        {{ form.department_weekly_limit }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.auto_approve_duration_hours.label }}</label>
+                        {{ form.auto_approve_duration_hours }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.checkin_grace_minutes.label }}</label>
+                        {{ form.checkin_grace_minutes }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">{{ form.no_show_grace_minutes.label }}</label>
+                        {{ form.no_show_grace_minutes }}
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="form-check">
+                            {{ form.enable_priority_preemption }}
+                            <label class="form-check-label">{{ form.enable_priority_preemption.label }}</label>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-success mt-4">Save Policy</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

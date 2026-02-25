@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Deleted Users</h2>
+
+    <!-- Search Form -->
+    <div class="mb-4">
+        <div class="input-group">
+            <input type="text" id="deletedSearchInput" class="form-control" placeholder="Type to search deleted users by username, email, or name...">
+            <button class="btn btn-primary" type="button">Search</button>
+        </div>
+    </div>
+
+    <!-- Deleted Users Table -->
+    <div class="card">
+        <div class="card-header bg-secondary text-white">
+            <h4>Deleted Users List</h4>
+        </div>
+        <div class="card-body">
+            {% if deleted_users %}
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th class="sortable" style="cursor: pointer;">Username <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Email <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Full Name <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Role <i class="fas fa-sort float-end"></i></th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in deleted_users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ user.first_name }} {{ user.last_name }}</td>
+                        <td>
+                            {% if user.is_superuser %}
+                                <span class="badge bg-danger">Admin</span>
+                            {% else %}
+                                {{ user.profile.role|default:"N/A" }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'restore_user' user.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-warning action-button">Restore</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>No deleted users found.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('deletedSearchInput');
+    const tableBody = document.querySelector('table tbody');
+
+    // Search Functionality
+    if (searchInput && tableBody) {
+        const noResultsRow = document.createElement('tr');
+        noResultsRow.id = 'no-results-row';
+        noResultsRow.style.display = 'none';
+        noResultsRow.innerHTML = '<td colspan="5" class="text-center text-muted py-3">No deleted users found matching your search.</td>';
+        tableBody.appendChild(noResultsRow);
+
+        searchInput.addEventListener('keyup', function() {
+            const filter = searchInput.value.toLowerCase();
+            const rows = document.querySelectorAll('table tbody tr:not(#no-results-row)');
+            let visibleCount = 0;
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                const isVisible = text.includes(filter);
+                row.style.display = isVisible ? '' : 'none';
+                if (isVisible) visibleCount++;
+            });
+            noResultsRow.style.display = visibleCount === 0 ? '' : 'none';
+        });
+    }
+
+    // Sort Functionality
+    const getCellValue = (tr, idx) => tr.children[idx].innerText || tr.children[idx].textContent;
+    const comparer = (idx, asc) => (a, b) => ((v1, v2) => 
+        v1 !== '' && v2 !== '' && !isNaN(v1) && !isNaN(v2) ? v1 - v2 : v1.toString().localeCompare(v2)
+    )(getCellValue(asc ? a : b, idx), getCellValue(asc ? b : a, idx));
+
+    document.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', (() => {
+        const table = th.closest('table');
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr:not(#no-results-row)'));
+        const headerIndex = Array.from(th.parentNode.children).indexOf(th);
+        let asc = th.getAttribute('data-asc') === 'true';
+        th.setAttribute('data-asc', !asc);
+        asc = !asc;
+        rows.sort(comparer(headerIndex, asc)).forEach(tr => tbody.appendChild(tr));
+        document.querySelectorAll('th.sortable i').forEach(i => i.className = 'fas fa-sort float-end');
+        th.querySelector('i').className = asc ? 'fas fa-sort-up float-end' : 'fas fa-sort-down float-end';
+    })));
+});
+</script>
+{% endblock %}

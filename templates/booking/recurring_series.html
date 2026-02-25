@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Recurring Booking Series</h2>
+
+    {% if series %}
+        {% for item in series %}
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>Series {{ item.group }}</strong>
+                    <span class="ms-2">Resource: {{ item.resource.name }}</span>
+                    <span class="ms-2">Pattern: {{ item.recurrence_pattern }}</span>
+                </div>
+                {% if item.has_manageable_occurrences %}
+                <div class="d-flex gap-2">
+                    {% if item.is_paused %}
+                    <form method="post" action="{% url 'resume_recurrence_series' item.group %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-success">Resume</button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="{% url 'pause_recurrence_series' item.group %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-warning">Pause</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'cancel_recurrence_series' item.group %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-danger">Cancel All Upcoming</button>
+                    </form>
+                </div>
+                {% else %}
+                <span class="small text-muted">No active slots to manage.</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">
+                    You can cancel slots one by one from the table below.
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Start</th>
+                                <th>End</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for booking in item.bookings %}
+                            <tr>
+                                <td>{{ booking.recurrence_index }}/{{ booking.recurrence_count }}</td>
+                                <td>{{ booking.start_time|date:"M d, Y H:i" }}</td>
+                                <td>{{ booking.end_time|date:"M d, Y H:i" }}</td>
+                                <td>{{ booking.status }}</td>
+                                <td>
+                                    {% if booking.status != 'DENIED' and booking.status != 'CANCELLED' and booking.status != 'COMPLETED' and booking.status != 'NO_SHOW' %}
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#cancelOccurrenceModal"
+                                        data-cancel-url="{% url 'cancel_recurrence_occurrence' booking.id %}"
+                                        data-booking-id="{{ booking.id }}"
+                                        data-resource-name="{{ booking.resource.name }}"
+                                        data-slot-time="{{ booking.start_time|date:'M d, Y H:i' }} - {{ booking.end_time|date:'M d, Y H:i' }}"
+                                    >
+                                        Cancel Slot
+                                    </button>
+                                    {% else %}
+                                    <span class="text-muted">N/A</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="card">
+            <div class="card-body">
+                <p class="mb-0">No recurring booking series found.</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<div class="modal fade" id="cancelOccurrenceModal" tabindex="-1" aria-labelledby="cancelOccurrenceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cancelOccurrenceModalLabel">Cancel Recurring Slot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="cancelOccurrenceForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="mb-3">Confirm cancellation for this slot?</p>
+                    <div class="cancel-slot-summary">
+                        <div class="cancel-slot-row">
+                            <span>Booking ID</span>
+                            <strong id="cancelOccurrenceBookingId">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Resource</span>
+                            <strong id="cancelOccurrenceResource">-</strong>
+                        </div>
+                        <div class="cancel-slot-row">
+                            <span>Slot</span>
+                            <strong id="cancelOccurrenceTime">-</strong>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0 mt-3">
+                        If this was approved, the next waitlisted booking may be promoted automatically.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Back</button>
+                    <button type="submit" class="btn btn-outline-danger">Confirm Cancel Slot</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const cancelOccurrenceModal = document.getElementById('cancelOccurrenceModal');
+    if (!cancelOccurrenceModal) return;
+
+    cancelOccurrenceModal.addEventListener('show.bs.modal', function(event) {
+        const triggerButton = event.relatedTarget;
+        if (!triggerButton) return;
+
+        const cancelUrl = triggerButton.getAttribute('data-cancel-url') || '';
+        const bookingId = triggerButton.getAttribute('data-booking-id') || '';
+        const resourceName = triggerButton.getAttribute('data-resource-name') || '-';
+        const slotTime = triggerButton.getAttribute('data-slot-time') || '-';
+
+        const form = cancelOccurrenceModal.querySelector('#cancelOccurrenceForm');
+        form.action = cancelUrl;
+
+        cancelOccurrenceModal.querySelector('#cancelOccurrenceBookingId').textContent = bookingId ? `#${bookingId}` : '-';
+        cancelOccurrenceModal.querySelector('#cancelOccurrenceResource').textContent = resourceName;
+        cancelOccurrenceModal.querySelector('#cancelOccurrenceTime').textContent = slotTime;
+    });
+});
+</script>
+{% endblock %}

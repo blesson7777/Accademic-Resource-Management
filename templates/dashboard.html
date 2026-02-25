@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    {% if user.is_staff and user.is_superuser %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h1 class="mb-0">Admin Dashboard</h1>
+        <a href="{% url 'checkin_scanner' %}" class="btn btn-info">
+            <i class="fas fa-qrcode me-2"></i>Open Check-In Scanner
+        </a>
+    </div>
+    <p class="lead mb-5 text-muted">Welcome to the command center. Select a module to proceed.</p>
+
+    <div class="row g-4">
+        <!-- Manage Users -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-users fa-3x mb-3 text-primary"></i>
+                    <h5 class="card-title">Manage Users</h5>
+                    <p class="card-text text-muted small">Approve registrations, ban users, and view user details.</p>
+                    <a href="{% url 'manage_users' %}" class="btn btn-outline-primary mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manage Resources -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-boxes fa-3x mb-3 text-info"></i>
+                    <h5 class="card-title">Manage Resources</h5>
+                    <p class="card-text text-muted small">Add, edit, or remove campus facilities and equipment.</p>
+                    <a href="{% url 'manage_resources' %}" class="btn btn-outline-info mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manage Requests -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-clipboard-list fa-3x mb-3 text-warning"></i>
+                    <h5 class="card-title">Booking Requests</h5>
+                    <p class="card-text text-muted small">Review pending booking applications from users.</p>
+                    <a href="{% url 'manage_requests' %}" class="btn btn-outline-warning mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ongoing Bookings -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-calendar-check fa-3x mb-3 text-success"></i>
+                    <h5 class="card-title">Ongoing Bookings</h5>
+                    <p class="card-text text-muted small">Monitor currently active sessions and resource usage.</p>
+                    <a href="{% url 'ongoing_bookings' %}" class="btn btn-outline-success mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- All Approved Bookings -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-history fa-3x mb-3 text-secondary"></i>
+                    <h5 class="card-title">Booking History</h5>
+                    <p class="card-text text-muted small">View logs of all past and approved bookings.</p>
+                    <a href="{% url 'all_approved_bookings' %}" class="btn btn-outline-secondary mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Departments & Semesters -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-sitemap fa-3x mb-3 text-danger"></i>
+                    <h5 class="card-title">Departments</h5>
+                    <p class="card-text text-muted small">Manage department hierarchy and auto-generated semesters.</p>
+                    <a href="{% url 'manage_departments' %}" class="btn btn-outline-danger mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reports -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-chart-line fa-3x mb-3 text-primary"></i>
+                    <h5 class="card-title">Reports & Forecast</h5>
+                    <p class="card-text text-muted small">View utilization trends, forecasts, and export reports.</p>
+                    <a href="{% url 'reports_dashboard' %}" class="btn btn-outline-primary mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- QR Check-In/Out -->
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 dashboard-feature-card text-center">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center p-4">
+                    <i class="fas fa-qrcode fa-3x mb-3 text-info"></i>
+                    <h5 class="card-title">QR Check-In/Out</h5>
+                    <p class="card-text text-muted small">Open the live scanner dashboard for check-in and check-out operations.</p>
+                    <a href="{% url 'checkin_scanner' %}" class="btn btn-outline-info mt-auto stretched-link">Access Module</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="py-5 text-center">
+        <h1 class="display-4 fw-bold mb-3">WELCOME, <span style="color: var(--primary-color);">{{ user.username|upper }}</span></h1>
+        <p class="lead mb-5 text-muted mx-auto col-lg-8">
+            System Online. Accessing Academic Resource System...<br>
+            Select a protocol below to initiate a booking or review your history.
+        </p>
+        
+        <div class="row g-4 justify-content-center">
+            <div class="col-md-5 col-lg-4">
+                <div class="card h-100 dashboard-feature-card text-center">
+                    <div class="card-body d-flex flex-column justify-content-center align-items-center p-5">
+                        <i class="fas fa-calendar-plus fa-4x mb-4 text-primary"></i>
+                        <h3 class="card-title">Make a Booking</h3>
+                        <p class="card-text text-muted mb-4">Browse available seminar halls, labs, and grounds to schedule a new event.</p>
+                        <a href="{% url 'resource_list' %}" class="btn btn-primary btn-lg w-100 mt-auto stretched-link">INITIATE REQUEST</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-5 col-lg-4">
+                <div class="card h-100 dashboard-feature-card text-center">
+                    <div class="card-body d-flex flex-column justify-content-center align-items-center p-5">
+                        <i class="fas fa-history fa-4x mb-4 text-secondary"></i>
+                        <h3 class="card-title">My History</h3>
+                        <p class="card-text text-muted mb-4">Track the status of your pending requests and view past booking archives.</p>
+                        <a href="{% url 'booking_history' %}" class="btn btn-outline-primary btn-lg w-100 mt-auto stretched-link">VIEW LOGS</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-5 col-lg-4">
+                <div class="card h-100 dashboard-feature-card text-center">
+                    <div class="card-body d-flex flex-column justify-content-center align-items-center p-5">
+                        <i class="fas fa-calendar-alt fa-4x mb-4 text-info"></i>
+                        <h3 class="card-title">Calendar</h3>
+                        <p class="card-text text-muted mb-4">View your bookings on calendar and export CSV/ICS.</p>
+                        <a href="{% url 'booking_calendar' %}" class="btn btn-outline-info btn-lg w-100 mt-auto stretched-link">OPEN CALENDAR</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

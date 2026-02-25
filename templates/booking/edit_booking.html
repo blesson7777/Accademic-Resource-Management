@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="reschedule-shell">
+    <div class="reschedule-hero">
+        <div>
+            <p class="reschedule-kicker mb-1">Booking Update</p>
+            <h2 class="mb-1">
+                {% if booking.status == 'WAITLIST' %}
+                Reschedule Waitlisted Booking #{{ booking.id }}
+                {% else %}
+                Reschedule Booking #{{ booking.id }}
+                {% endif %}
+            </h2>
+            <p class="reschedule-subtitle mb-0">
+                Pick a new slot for <strong>{{ booking.resource.name }}</strong> and submit the updated request.
+            </p>
+        </div>
+        <div class="reschedule-hero-meta">
+            <span class="reschedule-meta-pill status">{{ booking.status }}</span>
+            <span class="reschedule-meta-pill">
+                Current: {{ booking.start_time|date:"M d, Y H:i" }} - {{ booking.end_time|date:"M d, Y H:i" }}
+            </span>
+        </div>
+    </div>
+
+    <div class="card shadow-sm reschedule-card">
+        <div class="card-body p-4">
+            {% if booking.status == 'WAITLIST' %}
+            <div class="alert alert-info mb-3">
+                This request is currently waitlisted. Pick a free period below to improve approval chances.
+            </div>
+            {% endif %}
+            <form method="POST">
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                <div class="row g-3 mb-3">
+                    <div class="col-lg-8">
+                        <div class="reschedule-section-card">
+                            <h5 class="reschedule-section-title">Choose New Slot</h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="{{ form.start_time.id_for_label }}">Start Time</label>
+                                    {{ form.start_time }}
+                                    {% if form.start_time.errors %}<div class="text-danger">{{ form.start_time.errors }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="{{ form.end_time.id_for_label }}">End Time</label>
+                                    {{ form.end_time }}
+                                    {% if form.end_time.errors %}<div class="text-danger">{{ form.end_time.errors }}</div>{% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            class="booking-availability-panel mt-3"
+                            id="bookingAvailabilityPanel"
+                            data-availability-url="{% url 'resource_availability' booking.resource.id %}"
+                            data-exclude-booking-id="{{ booking.id }}"
+                        >
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <h6 class="booking-availability-title mb-0">Available Time Periods</h6>
+                                <div class="booking-availability-date-wrap">
+                                    <label for="availabilityDate" class="form-label mb-1 small">Selected Date</label>
+                                    <input type="date" id="availabilityDate" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+                            <p class="booking-availability-meta mb-2" id="availabilityStatus">Select a date to view free and waitlisted periods.</p>
+                            <div class="row g-2">
+                                <div class="col-md-4">
+                                    <div class="booking-availability-box">
+                                        <h6>Free Periods</h6>
+                                        <div id="availabilityFreePeriods" class="booking-availability-list"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="booking-availability-box">
+                                        <h6>Approved Bookings</h6>
+                                        <div id="availabilityApprovedSlots" class="booking-availability-list"></div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="booking-availability-box">
+                                        <h6>Waitlist Queue</h6>
+                                        <div id="availabilityWaitlistSlots" class="booking-availability-list"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="reschedule-section-card h-100">
+                            <h5 class="reschedule-section-title">Request Details</h5>
+                            <div class="mb-3">
+                                <label class="form-label" for="{{ form.purpose.id_for_label }}">Purpose</label>
+                                {{ form.purpose }}
+                                {% if form.purpose.errors %}<div class="text-danger">{{ form.purpose.errors }}</div>{% endif %}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="{{ form.purpose_description.id_for_label }}">Purpose Description</label>
+                                {{ form.purpose_description }}
+                                {% if form.purpose_description.errors %}<div class="text-danger">{{ form.purpose_description.errors }}</div>{% endif %}
+                            </div>
+                            <div class="form-check mb-0">
+                                {{ form.join_waitlist_if_conflict }}
+                                <label class="form-check-label" for="{{ form.join_waitlist_if_conflict.id_for_label }}">
+                                    Join waitlist automatically if slot overlaps approved booking
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="reschedule-action-bar d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-success">Save Changes</button>
+                    <a href="{% url 'booking_history' %}" class="btn btn-secondary">Back to History</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const startInput = document.getElementById('datetimepicker1');
+    const endInput = document.getElementById('datetimepicker2');
+    if (!startInput || !endInput) return;
+
+    const startPicker = flatpickr(startInput, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: "Y-m-d H:i",
+        minDate: startInput.dataset.minDate,
+        maxDate: startInput.dataset.maxDate,
+        minTime: startInput.dataset.minTime,
+        maxTime: startInput.dataset.maxTime,
+        onChange: function(selectedDates) {
+            if (selectedDates[0]) {
+                endPicker.set('minDate', selectedDates[0]);
+            }
+        }
+    });
+
+    const endPicker = flatpickr(endInput, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: "Y-m-d H:i",
+        minDate: endInput.dataset.minDate,
+        maxDate: endInput.dataset.maxDate,
+        minTime: endInput.dataset.minTime,
+        maxTime: endInput.dataset.maxTime,
+    });
+
+    const availabilityPanel = document.getElementById('bookingAvailabilityPanel');
+    const availabilityDateInput = document.getElementById('availabilityDate');
+    const availabilityStatus = document.getElementById('availabilityStatus');
+    const availabilityFreePeriods = document.getElementById('availabilityFreePeriods');
+    const availabilityApprovedSlots = document.getElementById('availabilityApprovedSlots');
+    const availabilityWaitlistSlots = document.getElementById('availabilityWaitlistSlots');
+    const availabilityUrl = availabilityPanel ? availabilityPanel.dataset.availabilityUrl : '';
+    const excludeBookingId = availabilityPanel ? availabilityPanel.dataset.excludeBookingId : '';
+    let availabilityRequestId = 0;
+
+    function extractDateValue(dateTimeText) {
+        if (!dateTimeText || !dateTimeText.includes(' ')) return '';
+        return dateTimeText.split(' ')[0];
+    }
+
+    function buildRows(items, mode) {
+        if (!items || !items.length) {
+            const emptyText = mode === 'free' ? 'No free periods' : mode === 'approved' ? 'No approved slots' : 'No waitlisted slots';
+            return `<p class="booking-availability-empty">${emptyText}</p>`;
+        }
+        return items.map(item => {
+            if (mode === 'free') {
+                return `
+                    <button
+                        type="button"
+                        class="availability-slot-chip"
+                        data-start-value="${item.start_value}"
+                        data-end-value="${item.end_value}"
+                    >
+                        ${item.label}
+                    </button>
+                `;
+            }
+            return `<p class="booking-availability-item">${item.label}</p>`;
+        }).join('');
+    }
+
+    async function loadAvailabilityForDate(dateValue) {
+        if (!availabilityUrl || !dateValue) return;
+
+        const requestId = ++availabilityRequestId;
+        availabilityStatus.textContent = 'Loading available periods...';
+
+        try {
+            const params = new URLSearchParams();
+            params.set('date', dateValue);
+            if (excludeBookingId) {
+                params.set('exclude_booking_id', excludeBookingId);
+            }
+            const response = await fetch(`${availabilityUrl}?${params.toString()}`, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!response.ok) {
+                throw new Error('Failed to load availability data.');
+            }
+            const payload = await response.json();
+            if (requestId !== availabilityRequestId) return;
+
+            availabilityStatus.textContent = payload.message || 'Availability loaded.';
+            availabilityFreePeriods.innerHTML = buildRows(payload.free_periods, 'free');
+            availabilityApprovedSlots.innerHTML = buildRows(payload.approved_slots, 'approved');
+            availabilityWaitlistSlots.innerHTML = buildRows(payload.waitlist_slots, 'waitlist');
+        } catch (error) {
+            if (requestId !== availabilityRequestId) return;
+            availabilityStatus.textContent = 'Could not load available periods right now.';
+            availabilityFreePeriods.innerHTML = '<p class="booking-availability-empty">No free periods</p>';
+            availabilityApprovedSlots.innerHTML = '<p class="booking-availability-empty">No approved slots</p>';
+            availabilityWaitlistSlots.innerHTML = '<p class="booking-availability-empty">No waitlisted slots</p>';
+        }
+    }
+
+    if (availabilityPanel && availabilityDateInput) {
+        const initialDate = extractDateValue(startInput.value) || (new Date().toISOString().split('T')[0]);
+        availabilityDateInput.value = initialDate;
+        loadAvailabilityForDate(initialDate);
+
+        availabilityDateInput.addEventListener('change', function() {
+            loadAvailabilityForDate(this.value);
+        });
+
+        availabilityFreePeriods.addEventListener('click', function(event) {
+            const chip = event.target.closest('.availability-slot-chip');
+            if (!chip) return;
+            const startValue = chip.getAttribute('data-start-value');
+            const endValue = chip.getAttribute('data-end-value');
+            if (startValue) {
+                startPicker.setDate(startValue, true, 'Y-m-d H:i');
+            }
+            if (endValue) {
+                endPicker.setDate(endValue, true, 'Y-m-d H:i');
+            }
+        });
+    }
+
+    startInput.addEventListener('change', function() {
+        if (!availabilityDateInput) return;
+        const selectedDate = extractDateValue(startInput.value);
+        if (!selectedDate) return;
+        availabilityDateInput.value = selectedDate;
+        loadAvailabilityForDate(selectedDate);
+    });
+});
+</script>
+{% endblock %}

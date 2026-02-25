@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Reports Dashboard</h2>
+        <a href="{% url 'export_all_bookings_csv' %}" class="btn btn-primary btn-sm">Download All Bookings CSV</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card"><div class="card-body"><strong>Total Resources</strong><div>{{ total_resources }}</div></div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body"><strong>Active Resources</strong><div>{{ active_resources }}</div></div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body"><strong>Bookings (30d)</strong><div>{{ total_bookings_30d }}</div></div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body"><strong>Waitlisted (30d)</strong><div>{{ waitlist_30d }}</div></div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body"><strong>No-Shows (30d)</strong><div>{{ no_show_30d }}</div></div></div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Status Breakdown (30 days)</div>
+                <div class="card-body">
+                    <ul class="list-group">
+                        <li class="list-group-item d-flex justify-content-between"><span>Approved</span><span>{{ approved_30d }}</span></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>Pending</span><span>{{ pending_30d }}</span></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>Waitlisted</span><span>{{ waitlist_30d }}</span></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>Cancelled</span><span>{{ cancelled_30d }}</span></li>
+                        <li class="list-group-item d-flex justify-content-between"><span>No-Show</span><span>{{ no_show_30d }}</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Top Resources (30 days)</div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <thead><tr><th>Resource</th><th>Requests</th></tr></thead>
+                        <tbody>
+                            {% for item in top_resources %}
+                            <tr><td>{{ item.resource__name }}</td><td>{{ item.total }}</td></tr>
+                            {% empty %}
+                            <tr><td colspan="2">No data</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">Current Booking Policy</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3"><strong>User Daily</strong><div>{{ policy.user_daily_limit }}</div></div>
+                <div class="col-md-3"><strong>User Weekly</strong><div>{{ policy.user_weekly_limit }}</div></div>
+                <div class="col-md-3"><strong>Dept Daily</strong><div>{{ policy.department_daily_limit }}</div></div>
+                <div class="col-md-3"><strong>Dept Weekly</strong><div>{{ policy.department_weekly_limit }}</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">7-Day Forecast (Simple Heuristic)</div>
+        <div class="card-body">
+            <table class="table table-sm">
+                <thead><tr><th>Date</th><th>Predicted Requests</th></tr></thead>
+                <tbody>
+                    {% for row in daily_forecast %}
+                    <tr>
+                        <td>{{ row.date }}</td>
+                        <td>{{ row.predicted_requests }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">Conflict Simulation</div>
+        <div class="card-body">
+            <form id="conflict-form" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Resource ID</label>
+                    <input type="number" class="form-control" id="resource_id" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Start</label>
+                    <input type="datetime-local" class="form-control" id="start" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">End</label>
+                    <input type="datetime-local" class="form-control" id="end" required>
+                </div>
+                <div class="col-12">
+                    <button class="btn btn-outline-primary" type="submit">Check Conflicts</button>
+                </div>
+            </form>
+            <div id="conflict-result" class="mt-3"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('conflict-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const params = new URLSearchParams({
+        resource_id: document.getElementById('resource_id').value,
+        start: document.getElementById('start').value,
+        end: document.getElementById('end').value
+    });
+    const resultNode = document.getElementById('conflict-result');
+    resultNode.innerHTML = 'Checking...';
+    try {
+        const response = await fetch(`{% url 'simulate_conflicts' %}?${params.toString()}`);
+        const data = await response.json();
+        if (!response.ok) {
+            resultNode.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+            return;
+        }
+        resultNode.innerHTML = `<div class="alert alert-info">Conflicts found: ${data.count}</div>`;
+    } catch (err) {
+        resultNode.innerHTML = '<div class="alert alert-danger">Failed to check conflicts.</div>';
+    }
+});
+</script>
+{% endblock %}

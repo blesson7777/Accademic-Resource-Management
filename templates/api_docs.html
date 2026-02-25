@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="mb-4">Public API Documentation</h2>
+
+    <div class="card mb-4">
+        <div class="card-header">Authentication</div>
+        <div class="card-body">
+            <p>Use either session authentication (browser login) or token header:</p>
+            <pre><code>Authorization: Token &lt;your_token&gt;</code></pre>
+            <p class="mb-0">Generate/rotate your token from <a href="{% url 'api_token_management' %}">Profile > API Token</a>.</p>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Endpoints</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>Path</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>GET</td>
+                            <td><code>/booking/api/resources/</code></td>
+                            <td>List active resources with capacity/type/equipment details.</td>
+                        </tr>
+                        <tr>
+                            <td>GET</td>
+                            <td><code>/booking/api/bookings/</code></td>
+                            <td>List bookings. Admin token gets all records; regular token gets own records.</td>
+                        </tr>
+                        <tr>
+                            <td>GET</td>
+                            <td><code>/booking/bookings-feed/</code></td>
+                            <td>Calendar event feed for FullCalendar-compatible clients (session login required).</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Example Request</div>
+        <div class="card-body">
+            <pre><code>curl -H "Authorization: Token YOUR_TOKEN" http://127.0.0.1:8000/booking/api/resources/</code></pre>
+        </div>
+    </div>
+</div>
+{% endblock %}

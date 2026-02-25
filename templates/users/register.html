@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+
+{% block admin_sidebar %}
+{% endblock admin_sidebar %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card hud-card">
+            <div class="card-header">CREATE PROFILE</div>
+            <div class="card-body p-4">
+                <!-- Registration Type Switch -->
+                <div class="form-check form-switch mb-4 d-flex justify-content-center">
+                    <input class="form-check-input" type="checkbox" role="switch" id="userTypeSwitch" {% if form_type == 'faculty' %}checked{% endif %}>
+                    <label class="form-check-label ms-2" for="userTypeSwitch">
+                        Register as: <strong id="userTypeLabel">{% if form_type == 'faculty' %}Faculty{% else %}Student{% endif %}</strong>
+                    </label>
+                </div>
+
+                <form method="POST" id="registrationForm">
+                    <input type="hidden" name="form_type" id="hiddenFormType" value="{{ form_type }}">
+                    {% csrf_token %}
+                    <fieldset class="form-group">
+                        <legend class="border-bottom mb-4 pb-2">
+                            {% if form_type == 'faculty' %}
+                                Faculty Details
+                            {% else %}
+                                Student Details
+                            {% endif %}
+                        </legend>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                {{ form.first_name.label_tag }}
+                                {{ form.first_name }}
+                                {% if form.first_name.help_text %}<small class="form-text text-muted helptext">{{ form.first_name.help_text }}</small>{% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                {{ form.last_name.label_tag }}
+                                {{ form.last_name }}
+                                {% if form.last_name.help_text %}<small class="form-text text-muted helptext">{{ form.last_name.help_text }}</small>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.id_number.label_tag }}
+                            {{ form.id_number }}
+                            {% if form.id_number.errors %}
+                                <div class="text-danger">{{ form.id_number.errors }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.username.label_tag }}
+                            {{ form.username }}
+                            {% if form.username.help_text %}<small class="form-text text-muted helptext">{{ form.username.help_text }}</small>{% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.email.label_tag }}
+                            {{ form.email }}
+                            {% if form.email.help_text %}<small class="form-text text-muted helptext">{{ form.email.help_text }}</small>{% endif %}
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3" style="position: relative; z-index: 1040;">
+                                {{ form.department.label_tag }}
+                                {{ form.department }} {# The actual select #}
+                                {% if form.department.help_text %}<small class="form-text text-muted helptext">{{ form.department.help_text }}</small>{% endif %}
+                            </div>                        </div>
+
+                        {% if form_type == 'student' %}
+                            <div class="mb-3" id="semester_field_wrapper">
+                                {{ form.semester.label_tag }}
+                                {{ form.semester }}
+                                {% if form.semester.help_text %}<small class="form-text text-muted helptext">{{ form.semester.help_text }}</small>{% endif %}
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            {{ form.phone_number.label_tag }}
+                            {{ form.phone_number }}
+                            {% if form.phone_number.help_text %}<small class="form-text text-muted helptext">{{ form.phone_number.help_text }}</small>{% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.password1.label_tag }}
+                            <div class="input-group">
+                                {{ form.password1 }}
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary password-toggle"
+                                    data-target="id_password1"
+                                    aria-label="Show password"
+                                >
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            {% if form.password1.help_text %}<small class="form-text text-muted helptext">{{ form.password1.help_text }}</small>{% endif %}
+                        </div>
+                        <div class="mb-3">
+                            {{ form.password2.label_tag }}
+                            <div class="input-group">
+                                {{ form.password2 }}
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary password-toggle"
+                                    data-target="id_password2"
+                                    aria-label="Show password"
+                                >
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                            {% if form.password2.help_text %}<small class="form-text text-muted helptext">{{ form.password2.help_text }}</small>{% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            {{ form.gender.label_tag }}
+                            <div class="d-flex flex-wrap"> {# Flex container for radio buttons #}
+                                {% for radio in form.gender %}
+                                    <div class="form-check me-3"> {# Add margin-right for spacing #}
+                                        {{ radio.tag }}
+                                        <label class="form-check-label" for="{{ radio.id_for_label }}">
+                                            {{ radio.choice_label }}
+                                        </label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                            {% if form.gender.help_text %}<small class="form-text text-muted helptext">{{ form.gender.help_text }}</small>{% endif %}
+                        </div>
+
+                    </fieldset>
+                    <div class="form-group pt-3">
+                        <button class="btn btn-lg btn-success w-100" type="submit">REGISTER</button>
+                    </div>
+                </form>
+            </div>
+            <div class="card-footer text-center text-muted">
+                Already have an account? <a href="{% url 'login' %}">Log In</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% load static %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const userTypeSwitch = document.getElementById('userTypeSwitch');
+    const hiddenFormType = document.getElementById('hiddenFormType');
+    const userTypeLabel = document.getElementById('userTypeLabel');
+    const semesterWrapper = document.getElementById('semester_field_wrapper');
+    const semesterInput = document.getElementById('id_semester');
+    const departmentInput = document.getElementById('id_department');
+
+    async function loadSemesters(departmentId, selectedSemesterId) {
+        if (!semesterInput) return;
+
+        semesterInput.innerHTML = '<option value="">--- Select Semester ---</option>';
+        if (!departmentId) return;
+
+        try {
+            const response = await fetch('{% url "semesters_by_department" %}?department_id=' + encodeURIComponent(departmentId));
+            if (!response.ok) return;
+            const payload = await response.json();
+            (payload.semesters || []).forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = item.name;
+                if (selectedSemesterId && String(selectedSemesterId) === String(item.id)) {
+                    option.selected = true;
+                }
+                semesterInput.appendChild(option);
+            });
+        } catch (error) {
+            // Keep default option on failure
+        }
+    }
+
+    if (departmentInput && semesterInput) {
+        departmentInput.addEventListener('change', function() {
+            loadSemesters(this.value, '');
+        });
+        loadSemesters(departmentInput.value, '{{ form.semester.value|default:"" }}');
+    }
+
+    if ("{{ form_type }}" === "faculty") {
+        userTypeSwitch.checked = true;
+    }
+
+    userTypeSwitch.addEventListener('change', function() {
+        if (this.checked) {
+            hiddenFormType.value = 'faculty';
+            userTypeLabel.textContent = 'Faculty';
+            if (semesterWrapper) {
+                semesterWrapper.style.display = 'none';
+                if (semesterInput) semesterInput.disabled = true;
+            }
+        } else {
+            if (!semesterWrapper) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('form_type', 'student');
+                window.location.href = url.toString();
+            } else {
+                hiddenFormType.value = 'student';
+                userTypeLabel.textContent = 'Student';
+                semesterWrapper.style.display = 'block';
+                if (semesterInput) semesterInput.disabled = false;
+            }
+        }
+    });
+
+    const registrationForm = document.getElementById('registrationForm');
+    if (registrationForm) {
+        registrationForm.addEventListener('submit', function(event) {
+            console.log("Registration form submitted!");
+            // Optionally, prevent default to debug more, but then remember to re-enable
+            // event.preventDefault(); 
+        });
+    }
+
+    const placeholderMap = {
+        'username': 'EX: ALPHA_LEADER_01',
+        'password1': 'ENTER_SECURE_PHRASE',
+        'password2': 'CONFIRM_SECURE_PHRASE',
+        'email': 'USER@INSTITUTION.EDU',
+        'id_number': '10-DIGIT_CORE_ID',
+        'phone_number': '+91_XXXXXXXXXX'
+    };
+
+    for (const [fieldName, placeholderText] of Object.entries(placeholderMap)) {
+        const input = document.getElementById(`id_${fieldName}`);
+        if (input) {
+            const label = document.querySelector(`label[for=id_${fieldName}]`);
+            if (label && input.placeholder === label.innerText) {
+                input.placeholder = '';
+            }
+            input.placeholder = placeholderText;
+        }
+    }
+
+    const passwordToggleButtons = document.querySelectorAll('.password-toggle');
+    passwordToggleButtons.forEach((button) => {
+        const targetId = button.getAttribute('data-target');
+        const targetInput = document.getElementById(targetId);
+        if (!targetInput) return;
+
+        button.addEventListener('click', function() {
+            const shouldShow = targetInput.type === 'password';
+            targetInput.type = shouldShow ? 'text' : 'password';
+            this.setAttribute('aria-label', shouldShow ? 'Hide password' : 'Show password');
+            const icon = this.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('fa-eye', !shouldShow);
+                icon.classList.toggle('fa-eye-slash', shouldShow);
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

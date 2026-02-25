@@ -1,0 +1,15 @@
+{{ app_name }}
+{{ event_label }}
+
+Hello {{ full_name }},
+
+{{ message_body }}
+
+{% if action_hint %}Next Step: {{ action_hint }}
+
+{% endif %}Support: {{ support_email }}
+
+Regards,
+{{ app_name }} Team
+
+Copyright {{ current_year }} {{ app_name }}. All rights reserved.

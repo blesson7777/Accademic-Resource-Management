@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <!-- Profile Header Card -->
+            <div class="card shadow-sm mb-4 border-0 overflow-hidden">
+                <div class="card-header p-4 text-center position-relative" style="background: linear-gradient(135deg, rgba(0, 243, 255, 0.18), rgba(13, 13, 30, 0.96)); border-bottom: 1px solid rgba(0, 243, 255, 0.35);">
+                    <div class="avatar-circle rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3 shadow" style="width: 100px; height: 100px; font-size: 2.5rem; font-weight: bold; background: rgba(6, 20, 30, 0.9); border: 1px solid rgba(0, 243, 255, 0.45); color: var(--primary-color);">
+                        {{ user.first_name|first|default:user.username|first|upper }}
+                    </div>
+                    <h2 class="mb-0 fw-bold">{{ user.first_name }} {{ user.last_name }}</h2>
+                    <p class="mb-0 opacity-75">@{{ user.username }}</p>
+                    <span class="badge mt-2 rounded-pill px-3 {% if user.is_superuser %}border border-warning text-warning bg-transparent{% else %}border border-info text-info bg-transparent{% endif %}">
+                        {% if user.is_superuser %}
+                            System Administrator
+                        {% else %}
+                            {{ user.profile.get_role_display|default:"Student" }}
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <!-- Personal Details -->
+                <div class="col-md-6">
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-header border-bottom pt-4 px-4">
+                            <h5 class="card-title fw-bold text-primary"><i class="fas fa-user-circle me-2"></i>Personal Details</h5>
+                        </div>
+                        <div class="card-body px-4 pb-4">
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Email</span>
+                                    <span class="fw-medium text-break">{{ user.email }}</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Phone</span>
+                                    <span class="fw-medium">{{ user.profile.phone_number|default:"Not Provided" }}</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Gender</span>
+                                    <span class="fw-medium">{{ user.profile.get_gender_display|default:"Not Specified" }}</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Joined</span>
+                                    <span class="fw-medium">{{ user.date_joined|date:"M d, Y" }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Academic/System Details -->
+                <div class="col-md-6">
+                    {% if user.is_superuser %}
+                    <!-- Admin Controls -->
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-header border-bottom pt-4 px-4">
+                            <h5 class="card-title fw-bold text-primary"><i class="fas fa-cogs me-2"></i>Admin Controls</h5>
+                        </div>
+                        <div class="card-body px-4 pb-4">
+                            <div class="d-grid gap-2">
+                                <a href="{% url 'admin_home' %}" class="btn btn-outline-primary text-start"><i class="fas fa-tachometer-alt me-2"></i>Dashboard</a>
+                                <a href="{% url 'manage_users' %}" class="btn btn-outline-info text-start"><i class="fas fa-users me-2"></i>Manage Users</a>
+                                <a href="{% url 'manage_resources' %}" class="btn btn-outline-success text-start"><i class="fas fa-boxes me-2"></i>Manage Resources</a>
+                                <a href="{% url 'manage_departments' %}" class="btn btn-outline-warning text-start"><i class="fas fa-sitemap me-2"></i>Departments</a>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <!-- Academic Info for Regular Users -->
+                    <div class="card h-100 shadow-sm border-0">
+                        <div class="card-header border-bottom pt-4 px-4">
+                            <h5 class="card-title fw-bold text-primary"><i class="fas fa-graduation-cap me-2"></i>Academic Info</h5>
+                        </div>
+                        <div class="card-body px-4 pb-4">
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">ID Number</span>
+                                    <span class="fw-medium">{{ user.profile.id_number|default:"N/A" }}</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Department</span>
+                                    <span class="fw-medium text-end w-50">{{ user.profile.get_department_display|default:"N/A" }}</span>
+                                </li>
+                                {% if user.profile.role == 'STUDENT' %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Semester</span>
+                                    <span class="fw-medium">{{ user.profile.get_semester_display|default:"N/A" }}</span>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="card shadow-sm mt-4 border-0">
+                <div class="card-body p-4">
+                    <h5 class="card-title fw-bold mb-2 text-primary">Quick Actions</h5>
+                    <p class="text-muted mb-4">Manage your account and continue your tasks from here.</p>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <a href="{% url 'edit_profile' %}" class="btn btn-outline-primary w-100 text-start">
+                                <i class="fas fa-user-edit me-2"></i>Update My Profile
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="{% url 'notification_preferences' %}" class="btn btn-outline-info w-100 text-start">
+                                <i class="fas fa-bell me-2"></i>Alert Settings
+                            </a>
+                        </div>
+
+                        {% if user.is_superuser %}
+                        <div class="col-md-6">
+                            <a href="{% url 'admin_home' %}" class="btn btn-outline-primary w-100 text-start">
+                                <i class="fas fa-tachometer-alt me-2"></i>Go to Admin Dashboard
+                            </a>
+                        </div>
+                        {% else %}
+                        <div class="col-md-6">
+                            <a href="{% url 'resource_list' %}" class="btn btn-outline-success w-100 text-start">
+                                <i class="fas fa-calendar-plus me-2"></i>Book a Resource
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="{% url 'booking_history' %}" class="btn btn-outline-secondary w-100 text-start">
+                                <i class="fas fa-history me-2"></i>My Booking History
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="{% url 'booking_calendar' %}" class="btn btn-outline-info w-100 text-start">
+                                <i class="fas fa-calendar-alt me-2"></i>My Calendar
+                            </a>
+                        </div>
+                        <div class="col-md-6">
+                            <a href="{% url 'recurring_series' %}" class="btn btn-outline-warning w-100 text-start">
+                                <i class="fas fa-layer-group me-2"></i>Recurring Bookings
+                            </a>
+                        </div>
+                        {% endif %}
+
+                        <div class="col-md-6">
+                            <form action="{% url 'logout' %}" method="post">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger w-100 text-start">
+                                    <i class="fas fa-sign-out-alt me-2"></i>Sign Out
+                                </button>
+                            </form>
+                        </div>
+
+                        {% if not user.is_superuser %}
+                        <div class="col-md-6">
+                            <button type="button" class="btn btn-outline-danger w-100 text-start" data-bs-toggle="modal" data-bs-target="#deleteAccountModal">
+                                <i class="fas fa-trash-alt me-2"></i>Delete Account
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Account Confirmation Modal -->
+<div class="modal fade" id="deleteAccountModal" tabindex="-1" aria-labelledby="deleteAccountModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteAccountModalLabel">Delete Account</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently removed.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="{% url 'delete_account' %}" method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Yes, Delete My Account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

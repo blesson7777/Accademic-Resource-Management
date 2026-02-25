@@ -1,0 +1,337 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2>Manage Resource Requests</h2>
+        <div class="d-flex gap-2">
+            <form method="post" action="{% url 'mark_no_shows' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-warning">Auto Mark No-Shows</button>
+            </form>
+            <a href="{% url 'checkin_scanner' %}" class="btn btn-sm btn-outline-info">Open Check-In Scanner</a>
+        </div>
+    </div>
+    <p class="small text-muted mb-3">
+        Sorted by status priority: PENDING, WAITLIST, APPROVED, then NO_SHOW.
+    </p>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="card">
+        <div class="card-body">
+            {% if request_rows %}
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th class="sortable" style="cursor: pointer;">User <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Resource <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Date & Time <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Purpose <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Priority <i class="fas fa-sort float-end"></i></th>
+                        <th class="sortable" style="cursor: pointer;">Status <i class="fas fa-sort float-end"></i></th>
+                        <th>Check-In</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in request_rows %}
+                    {% with booking=row.booking %}
+                    <tr class="request-row{% if row.is_series %} request-row-series{% endif %}"{% if row.is_series %} data-detail-id="seriesDetails{{ row.group|slugify }}"{% endif %}>
+                        <td>{{ booking.user.username }}</td>
+                        <td>{{ booking.resource.name }}</td>
+                        <td data-sort="{% if row.is_series %}{{ row.series_start|date:'U' }}{% else %}{{ booking.start_time|date:'U' }}{% endif %}">
+                            {% if row.is_series %}
+                                {{ row.series_start|date:"M d, H:i" }} - {{ row.series_end|date:"M d, H:i" }}<br>
+                                <small class="text-muted">{{ row.occurrence_count }} occurrence(s)</small>
+                            {% else %}
+                                {{ booking.start_time|date:"M d, H:i" }} - {{ booking.end_time|time:"H:i" }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ booking.get_purpose_display }}
+                            {% if row.is_series %}
+                                <br><small class="text-muted">Recurring Series</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ booking.priority_score }}</td>
+                        <td>
+                            <span class="badge {% if row.status == 'APPROVED' %}bg-success{% elif row.status == 'PENDING' %}bg-warning{% elif row.status == 'WAITLIST' %}bg-warning text-dark{% elif row.status == 'NO_SHOW' %}bg-danger{% elif row.status == 'DENIED' or row.status == 'CANCELLED' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                {{ row.status }}
+                            </span>
+                            {% if row.is_series %}
+                                <br><small class="text-muted">{{ row.status_summary }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.is_series %}
+                                Active Check-Ins: {{ row.checked_in_count }}/{{ row.occurrence_count }}
+                            {% else %}
+                                {% if booking.checked_in_at %}
+                                    In: {{ booking.checked_in_at|date:"H:i" }}
+                                    {% if booking.checked_out_at %}<br>Out: {{ booking.checked_out_at|date:"H:i" }}{% endif %}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.can_decide %}
+                            <form method="post" action="{% url 'update_booking_status' booking.id 'approve' %}" class="d-inline">
+                                {% csrf_token %}
+                                {% if row.is_series %}
+                                <input type="hidden" name="scope" value="series">
+                                {% endif %}
+                                <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                            </form>
+                            <form method="post" action="{% url 'update_booking_status' booking.id 'deny' %}" class="d-inline">
+                                {% csrf_token %}
+                                {% if row.is_series %}
+                                <input type="hidden" name="scope" value="series">
+                                {% endif %}
+                                <button type="submit" class="btn btn-sm btn-danger">Deny</button>
+                            </form>
+                            {% endif %}
+
+                            {% if row.is_series %}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-info action-button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#seriesDetails{{ row.group|slugify }}"
+                                aria-expanded="false"
+                                aria-controls="seriesDetails{{ row.group|slugify }}"
+                            >
+                                View Slots
+                            </button>
+                            {% if row.can_cancel_series %}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-warning action-button"
+                                data-bs-toggle="modal"
+                                data-bs-target="#cancelBookingModal"
+                                data-cancel-url="{% url 'cancel_booking_series_admin' row.group %}"
+                                data-target-kind="series"
+                                data-target-id="{{ row.group }}"
+                                data-resource-name="{{ booking.resource.name }}"
+                                data-slot-date="{{ row.series_start|date:'M d, Y H:i' }} - {{ row.series_end|date:'M d, Y H:i' }}"
+                                data-slot-time="{{ row.occurrence_count }} occurrence(s)"
+                            >
+                                Cancel Full Series
+                            </button>
+                            {% endif %}
+                            {% elif row.is_approved %}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-warning action-button"
+                                data-bs-toggle="modal"
+                                data-bs-target="#cancelBookingModal"
+                                data-cancel-url="{% url 'cancel_booking' booking.id %}"
+                                data-target-kind="booking"
+                                data-target-id="{{ booking.id }}"
+                                data-resource-name="{{ booking.resource.name }}"
+                                data-slot-date="{{ booking.start_time|date:'M d, Y' }}"
+                                data-slot-time="{{ booking.start_time|time:'H:i' }} - {{ booking.end_time|time:'H:i' }}"
+                            >
+                                Cancel
+                            </button>
+                            {% elif row.status == 'NO_SHOW' %}
+                            <span class="text-muted">No-show</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% if row.is_series %}
+                    <tr class="collapse series-detail-row" id="seriesDetails{{ row.group|slugify }}">
+                        <td colspan="8">
+                            <div class="p-2 border rounded">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <strong>Recurring Slots: {{ row.group }}</strong>
+                                    <span class="small text-muted">Manage slots one by one or full series</span>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>#</th>
+                                                <th>Start</th>
+                                                <th>End</th>
+                                                <th>Status</th>
+                                                <th>Check-In</th>
+                                                <th>Slot Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for occurrence in row.occurrences %}
+                                            <tr>
+                                                <td>{{ occurrence.recurrence_index }}/{{ occurrence.recurrence_count }}</td>
+                                                <td>{{ occurrence.start_time|date:"M d, Y H:i" }}</td>
+                                                <td>{{ occurrence.end_time|date:"M d, Y H:i" }}</td>
+                                                <td>{{ occurrence.status }}</td>
+                                                <td>
+                                                    {% if occurrence.checked_in_at %}
+                                                        In: {{ occurrence.checked_in_at|date:"H:i" }}
+                                                        {% if occurrence.checked_out_at %}<br>Out: {{ occurrence.checked_out_at|date:"H:i" }}{% endif %}
+                                                    {% else %}
+                                                        -
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% if occurrence.status != 'DENIED' and occurrence.status != 'CANCELLED' and occurrence.status != 'COMPLETED' and occurrence.status != 'NO_SHOW' %}
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#cancelBookingModal"
+                                                        data-cancel-url="{% url 'cancel_booking' occurrence.id %}"
+                                                        data-target-kind="occurrence"
+                                                        data-target-id="{{ occurrence.id }}"
+                                                        data-resource-name="{{ occurrence.resource.name }}"
+                                                        data-slot-date="{{ occurrence.start_time|date:'M d, Y' }}"
+                                                        data-slot-time="{{ occurrence.start_time|time:'H:i' }} - {{ occurrence.end_time|time:'H:i' }}"
+                                                    >
+                                                        Cancel Slot
+                                                    </button>
+                                                    {% else %}
+                                                    <span class="text-muted">N/A</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% endwith %}
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>No booking requests found.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Cancellation Modal -->
+<div class="modal fade" id="cancelBookingModal" tabindex="-1" aria-labelledby="cancelBookingModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="cancelBookingModalLabel">Cancel Booking</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" id="cancellationForm" action=""> {# Action will be set by JS #}
+          {% csrf_token %}
+          <div class="modal-body">
+            <p id="cancelModalPromptText">Are you sure you want to cancel this booking?</p>
+            <div class="mb-3">
+                {{ cancellation_form.reason.label_tag }}
+                {{ cancellation_form.reason }}
+                {% if cancellation_form.reason.errors %}
+                    <div class="text-danger">{{ cancellation_form.reason.errors }}</div>
+                {% endif %}
+            </div>
+            <div class="small text-muted">
+                <div><strong>Target:</strong> <span id="cancelTargetType">Booking</span></div>
+                <div><strong>ID:</strong> <span id="cancelTargetId">-</span></div>
+                <div><strong>Resource:</strong> <span id="cancelTargetResource">-</span></div>
+                <div><strong>Date:</strong> <span id="cancelTargetDate">-</span></div>
+                <div><strong>Time/Scope:</strong> <span id="cancelTargetTime">-</span></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            <button type="submit" class="btn btn-danger">Confirm Cancellation</button>
+          </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const cancelBookingModal = document.getElementById('cancelBookingModal');
+        if (cancelBookingModal) {
+            cancelBookingModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                if (!button) return;
+
+                const cancelUrl = button.getAttribute('data-cancel-url') || '';
+                const targetKind = button.getAttribute('data-target-kind') || 'booking';
+                const targetId = button.getAttribute('data-target-id') || '-';
+                const resourceName = button.getAttribute('data-resource-name') || '-';
+                const slotDate = button.getAttribute('data-slot-date') || '-';
+                const slotTime = button.getAttribute('data-slot-time') || '-';
+
+                const cancellationForm = cancelBookingModal.querySelector('#cancellationForm');
+                const promptNode = cancelBookingModal.querySelector('#cancelModalPromptText');
+                const targetTypeNode = cancelBookingModal.querySelector('#cancelTargetType');
+                const targetIdNode = cancelBookingModal.querySelector('#cancelTargetId');
+                const targetResourceNode = cancelBookingModal.querySelector('#cancelTargetResource');
+                const targetDateNode = cancelBookingModal.querySelector('#cancelTargetDate');
+                const targetTimeNode = cancelBookingModal.querySelector('#cancelTargetTime');
+
+                cancellationForm.action = cancelUrl;
+                targetTypeNode.textContent = targetKind === 'series' ? 'Recurring Series' : (targetKind === 'occurrence' ? 'Series Slot' : 'Booking');
+                targetIdNode.textContent = targetId;
+                targetResourceNode.textContent = resourceName;
+                targetDateNode.textContent = slotDate;
+                targetTimeNode.textContent = slotTime;
+                promptNode.textContent = targetKind === 'series'
+                    ? 'Are you sure you want to cancel this full recurring series?'
+                    : 'Are you sure you want to cancel this slot?';
+            });
+        }
+
+        // Sorting Logic
+        const getCellValue = (tr, idx) => {
+            const cell = tr.children[idx];
+            return cell.dataset.sort || cell.innerText || cell.textContent;
+        };
+
+        const comparer = (idx, asc) => (a, b) => ((v1, v2) => 
+            v1 !== '' && v2 !== '' && !isNaN(v1) && !isNaN(v2) ? v1 - v2 : v1.toString().localeCompare(v2)
+        )(getCellValue(asc ? a : b, idx), getCellValue(asc ? b : a, idx));
+
+        document.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', (() => {
+            const table = th.closest('table');
+            const tbody = table.querySelector('tbody');
+            const rows = Array.from(tbody.querySelectorAll('tr.request-row'));
+            const headerIndex = Array.from(th.parentNode.children).indexOf(th);
+            
+            // Toggle sort order
+            let asc = th.getAttribute('data-asc') === 'true';
+            th.setAttribute('data-asc', !asc);
+            asc = !asc;
+
+            rows.sort(comparer(headerIndex, asc)).forEach(tr => {
+                tbody.appendChild(tr);
+                const detailId = tr.getAttribute('data-detail-id');
+                if (detailId) {
+                    const detailRow = tbody.querySelector(`#${detailId}`);
+                    if (detailRow) {
+                        tbody.appendChild(detailRow);
+                    }
+                }
+            });
+                
+            // Update icons
+            document.querySelectorAll('th.sortable i').forEach(i => i.className = 'fas fa-sort float-end');
+            th.querySelector('i').className = asc ? 'fas fa-sort-up float-end' : 'fas fa-sort-down float-end';
+        })));
+    });
+</script>
+{% endblock extra_js %}

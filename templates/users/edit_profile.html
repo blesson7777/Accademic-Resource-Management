@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-primary text-white p-4">
+                    <h4 class="mb-0"><i class="fas fa-user-edit me-2"></i>Edit Profile</h4>
+                </div>
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.first_name.id_for_label }}" class="form-label">First Name</label>
+                                {{ form.first_name }}
+                                {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.last_name.id_for_label }}" class="form-label">Last Name</label>
+                                {{ form.last_name }}
+                                {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.email.id_for_label }}" class="form-label">Email</label>
+                                {{ form.email }}
+                                {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.phone_number.id_for_label }}" class="form-label">Phone</label>
+                                {{ form.phone_number }}
+                                {% if form.phone_number.errors %}<div class="text-danger small mt-1">{{ form.phone_number.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.id_number.id_for_label }}" class="form-label">ID Number</label>
+                                {{ form.id_number }}
+                                {% if form.id_number.errors %}<div class="text-danger small mt-1">{{ form.id_number.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.department.id_for_label }}" class="form-label">Department</label>
+                                {{ form.department }}
+                                {% if form.department.errors %}<div class="text-danger small mt-1">{{ form.department.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-md-6" id="semester-field-wrapper">
+                                <label for="{{ form.semester.id_for_label }}" class="form-label">Semester</label>
+                                {{ form.semester }}
+                                {% if form.semester.errors %}<div class="text-danger small mt-1">{{ form.semester.errors|join:", " }}</div>{% endif %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label d-block">Gender</label>
+                                <div class="d-flex gap-3 flex-wrap">
+                                    {% for radio in form.gender %}
+                                        <div class="form-check">
+                                            {{ radio.tag }}
+                                            <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                                {% if form.gender.errors %}<div class="text-danger small mt-1">{{ form.gender.errors|join:", " }}</div>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Save Changes
+                            </button>
+                            <a href="{% url 'profile' %}" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const departmentSelect = document.getElementById('id_department');
+    const semesterSelect = document.getElementById('id_semester');
+    const semesterFieldWrapper = document.getElementById('semester-field-wrapper');
+    const isStudent = "{{ user.profile.role }}" === "STUDENT";
+
+    if (!isStudent && semesterFieldWrapper) {
+        semesterFieldWrapper.style.display = 'none';
+    }
+
+    function loadSemesters(selectedSemesterId = null) {
+        if (!departmentSelect || !semesterSelect || !departmentSelect.value || !isStudent) {
+            return;
+        }
+        fetch(`{% url 'semesters_by_department' %}?department_id=${departmentSelect.value}`)
+            .then(response => response.json())
+            .then(data => {
+                semesterSelect.innerHTML = '<option value="">--- Select Semester ---</option>';
+                data.semesters.forEach(semester => {
+                    const option = document.createElement('option');
+                    option.value = semester.id;
+                    option.textContent = semester.name;
+                    if (selectedSemesterId && String(selectedSemesterId) === String(semester.id)) {
+                        option.selected = true;
+                    }
+                    semesterSelect.appendChild(option);
+                });
+            });
+    }
+
+    if (departmentSelect && semesterSelect && isStudent) {
+        const currentSemesterId = semesterSelect.value;
+        if (departmentSelect.value) {
+            loadSemesters(currentSemesterId);
+        }
+        departmentSelect.addEventListener('change', function () {
+            loadSemesters();
+        });
+    }
+});
+</script>
+{% endblock %}
